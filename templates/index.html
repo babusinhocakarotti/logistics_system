@@ -18,6 +18,33 @@
     }
   </script>
   <style>
+    html.dark header {
+      background-color: rgba(11, 25, 44, 0.95) !important;
+      border-color: rgba(125, 211, 252, 0.22) !important;
+      color: #f8fafc !important;
+    }
+    html.dark header h1,
+    html.dark header .tab-btn.border-navy-900 {
+      color: #ffffff !important;
+    }
+    html.dark header p,
+    html.dark header .tab-btn:not(.border-navy-900) {
+      color: rgba(186, 230, 253, 0.78) !important;
+    }
+    html.dark header button#themeToggle {
+      background-color: #ffffff !important;
+      color: #060e1a !important;
+    }
+    html.dark header button:not(#themeToggle) {
+      background-color: #10243e !important;
+      color: #e0f2fe !important;
+      border-color: rgba(125, 211, 252, 0.3) !important;
+    }
+    html.dark header select {
+      background-color: #10243e !important;
+      color: #ffffff !important;
+      border-color: rgba(125, 211, 252, 0.3) !important;
+    }
     body { overflow-x: hidden; }
     #oceanCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: auto; }
     .panel-card { backdrop-filter: blur(11px); -webkit-backdrop-filter: blur(11px); }
@@ -511,7 +538,11 @@
       e.target.reset(); renderAll(); showToast("Rota eklendi.");
     });
 
-    document.getElementById('themeToggle').addEventListener('click', () => document.documentElement.classList.toggle('dark'));
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+      const isDark = document.documentElement.classList.contains('dark');
+      localStorage.setItem('ls_theme', isDark ? 'dark' : 'light');
+    });
 
     // --- BOĞAZ: GÜNEŞ/BULUT (SABAH) + AY/YILDIZ (GECE) + KIYILAR + KÖPRÜ + TIRLAR + GEMİLER ---
     const canvas = document.getElementById('oceanCanvas');
@@ -844,6 +875,9 @@
     }
 
     window.onload = function () {
+      if (localStorage.getItem('ls_theme') === 'dark') {
+        document.documentElement.classList.add('dark');
+      }
       resizeCanvas();
       loadState(true);
       requestAnimationFrame(drawOcean);
