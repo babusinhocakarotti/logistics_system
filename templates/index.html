@@ -140,8 +140,8 @@
       <!-- 1. PAKET YÖNETİMİ -->
       <section id="view-packages" class="tab-view space-y-5">
         <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
-          <span class="font-bold uppercase text-sky-700 dark:text-sky-300">Sunum &amp; İşlev Rehberi (Paket Yönetimi):</span>
-          Yeni kargo kaydı oluşturulur, çıkış/varış Hub ve araç atanır. <strong>"Durum İlerlet"</strong> ile <em>Hazırlanıyor → Yolda → Teslim Edildi → Teslimat süreci tamamlandı</em> adımları ilerletilir; 4. basamakta kargo <strong>Tamamlanan Teslimatlar</strong> paneline alınır ve sürece müdahale edilemez.
+          <span class="font-bold uppercase text-sky-700 dark:text-sky-300">İşlev Rehberi (Paket Yönetimi):</span>
+          Yeni kargo kaydı oluşturulur, çıkış/varış Hub ve araç atanır. <strong>"Durum İlerlet"</strong> ile <em>Hazırlanıyor → Yolda → Teslim Edildi → Teslimat süreci tamamlandı</em> adımları ilerletilir; tamamlanan kargolar <strong>Tamamlanan Teslimatlar</strong> paneline alınır.
         </div>
         <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
           <h2 class="font-display text-base font-bold mb-3">Yeni Paket Oluştur</h2>
@@ -157,7 +157,7 @@
         <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 rounded-xl shadow-sm overflow-hidden">
           <div class="px-4 py-3 border-b border-navy-900/10 dark:border-sky-300/20 flex items-center justify-between">
             <h3 class="font-display text-sm font-bold">Aktif Sevkiyat Listesi</h3>
-            <span class="text-xs text-slate-500 dark:text-sky-200/80">1–3. basamak işlemler</span>
+            <span class="text-xs text-slate-500 dark:text-sky-200/80">Devam eden işlemler</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-sm">
@@ -171,14 +171,14 @@
           </div>
         </div>
 
-        <!-- Tamamlanan Teslimatlar Bölmesi (4. Basamak) -->
+        <!-- Tamamlanan Teslimatlar Bölmesi -->
         <div id="completedDeliveriesPanel" class="panel-card bg-emerald-50/85 dark:bg-navy-900/95 border border-emerald-500/35 rounded-xl shadow-sm overflow-hidden">
           <div class="px-4 py-3 border-b border-emerald-500/25 flex items-center justify-between">
             <div class="flex items-center gap-2">
               <h3 class="font-display text-sm font-bold text-emerald-900 dark:text-emerald-200">✅ Tamamlanan Teslimatlar</h3>
               <span id="completedCountBadge" class="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/20 text-emerald-800 dark:text-emerald-200">0</span>
             </div>
-            <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">🔒 Müdahale kapalı (4. Basamak)</span>
+            <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">🔒 Tamamlanan kayıtlar</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-sm">
@@ -196,7 +196,7 @@
       <!-- 2. HUB MERKEZLERİ -->
       <section id="view-hubs" class="tab-view hidden space-y-5">
         <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
-          <span class="font-bold uppercase text-sky-700 dark:text-sky-300">Sunum &amp; İşlev Rehberi (Hub Merkezleri):</span>
+          <span class="font-bold uppercase text-sky-700 dark:text-sky-300">İşlev Rehberi (Hub Merkezleri):</span>
           Ana lojistik üslerini yönetir. Yeni Hub eklendiğinde tüm seçim listelerine anında yansır.
         </div>
         <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
@@ -227,7 +227,7 @@
       <!-- 3. KURYE & ARAÇLAR -->
       <section id="view-couriers" class="tab-view hidden space-y-5">
         <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
-          <span class="font-bold uppercase text-sky-700 dark:text-sky-300">Sunum &amp; İşlev Rehberi (Kurye &amp; Araçlar):</span>
+          <span class="font-bold uppercase text-sky-700 dark:text-sky-300">İşlev Rehberi (Kurye &amp; Araçlar):</span>
           25 farklı lojistik aracı seçeneği arasından taşıma kapasitesine ve araç tipine göre filo personelini yönetir.
         </div>
         <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
@@ -258,7 +258,7 @@
       <!-- 4. ROTALAR -->
       <section id="view-routes" class="tab-view hidden space-y-5">
         <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
-          <span class="font-bold uppercase text-sky-700 dark:text-sky-300">Sunum &amp; İşlev Rehberi (Rotalar):</span>
+          <span class="font-bold uppercase text-sky-700 dark:text-sky-300">İşlev Rehberi (Rotalar):</span>
           İki Hub arasındaki mesafeyi (km) ve tahmini transit süresini (saat) tanımlar.
         </div>
         <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
@@ -508,7 +508,7 @@
         </tr>`).join('');
 
       document.getElementById('completedPackagesTableBody').innerHTML = completedPackages.length === 0
-        ? `<tr><td colspan="7" class="py-5 px-4 text-center text-xs text-emerald-800/80 dark:text-emerald-200/75">Henüz 4. basamağa ("Teslimat süreci tamamlandı") ulaşan teslimat bulunmuyor.</td></tr>`
+        ? `<tr><td colspan="7" class="py-5 px-4 text-center text-xs text-emerald-800/80 dark:text-emerald-200/75">Henüz "Teslimat süreci tamamlandı" durumuna ulaşan teslimat bulunmuyor.</td></tr>`
         : completedPackages.map(p => `
         <tr class="border-b border-emerald-500/15 bg-emerald-500/5">
           <td class="py-3 px-4 font-mono font-semibold">${p.id}</td>
@@ -518,7 +518,7 @@
           <td class="py-3 px-4 font-mono text-xs">${p.courier_id}</td>
           <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-800 dark:text-emerald-200">${p.status}</span></td>
           <td class="py-3 px-4 text-right whitespace-nowrap">
-            <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 text-xs font-semibold">🔒 Müdahale Edilemez</span>
+            <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 text-xs font-semibold">✓ Tamamlandı</span>
           </td>
         </tr>`).join('');
 
@@ -589,7 +589,7 @@
       const order = ["Hazırlanıyor", "Yolda", "Teslim Edildi", COMPLETED_STATUS];
       const pkg = state.packages.find(p => p.id === id);
       if (!pkg || pkg.status === COMPLETED_STATUS) {
-        return showToast("Teslimat süreci tamamlanan kargoya müdahale edilemez.", true);
+        return showToast("Bu teslimat zaten tamamlandı.", true);
       }
 
       const nextIdx = Math.min(order.length - 1, order.indexOf(pkg.status) + 1);
@@ -617,7 +617,7 @@
         time: "Şimdi",
         level: "SUCCESS",
         message: nextStatus === COMPLETED_STATUS
-          ? `[Teslimat Tamamlandı] ${id} 'Tamamlanan teslimatlar' paneline alındı (Müdahale kapalı).`
+          ? `[Teslimat Tamamlandı] ${id} 'Tamamlanan teslimatlar' paneline alındı.`
           : `[Durum] ${id} → ${nextStatus}`
       });
       renderAll();
@@ -628,7 +628,7 @@
       if (type === 'packages') {
         const pkg = state.packages.find(item => item.id === id);
         if (pkg && pkg.status === COMPLETED_STATUS) {
-          return showToast("Teslimat süreci tamamlanan kargoya müdahale edilemez.", true);
+          return showToast("Tamamlanan teslimat kaydı silinemez.", true);
         }
       }
       try {
