@@ -1,0 +1,12 @@
+{
+  "source": "TR National Logistics Tariff Table (Mock Reference)",
+  "updated_at": "2026-12-01",
+  "currency": "TRY",
+  "base_fee": 35.0,
+  "per_kg_rate": 12.5,
+  "priority_multipliers": {
+    "1": 1.5,
+    "2": 1.2,
+    "3": 1.0
+  }
+}
