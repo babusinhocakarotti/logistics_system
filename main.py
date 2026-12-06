@@ -1,4 +1,5 @@
-from logistics_system import Courier, DeliverySystem, Hub, Package, Route
+from models import Courier, Hub, Package, Route
+from services import DeliverySystem
 
 if __name__ == "__main__":
     print("--- 🚚 Lojistik Sistemi Testi Başlatılıyor ---\n")
