@@ -562,22 +562,34 @@
       localStorage.setItem('ls_theme', isDark ? 'dark' : 'light');
     });
 
-    // --- BOĞAZ: GÜNEŞ/BULUT/KUŞLAR (SABAH) + AY/YILDIZ/KUŞLAR (GECE) + KIYILAR/BİNALAR + UZUN DİREKLİ KÖPRÜ + TIRLAR + GEMİLER + BALIK POPÜLASYONU ---
+    // --- BOĞAZ: GÜNEŞ/BULUT/KUŞLAR (SABAH) + AY/YILDIZ/KUŞLAR (GECE) + KIYILAR/15 RENKLİ BİNA + UZUN DİREKLİ KÖPRÜ + TIRLAR + GEMİLER + HAREKETLİ BALIKLAR ---
     const canvas = document.getElementById('oceanCanvas');
     const ctx = canvas.getContext('2d');
-    let width, height, ripples = [], seaMultiplier = 1.0;
+    let width = window.innerWidth || 1280;
+    let height = window.innerHeight || 720;
+    let ripples = [], seaMultiplier = 1.0;
 
     const leftCoastOffsets = Array.from({ length: 9 }, () => (Math.random() - 0.45) * 48);
     const rightCoastOffsets = Array.from({ length: 9 }, () => (Math.random() - 0.45) * 48);
 
-    // Dengeli sayıda, irili ufaklı kıyı binaları (sol 3, sağ 3)
+    // 15 adet irili ufaklı kıyı binası (sol 8, sağ 7) + farklı renk tonları
     const shoreBuildings = [
-      { side: 'left', xRatio: 0.045, yRatio: 0.445, w: 22, h: 34, floors: 3 },
-      { side: 'left', xRatio: 0.115, yRatio: 0.448, w: 16, h: 22, floors: 2 },
-      { side: 'left', xRatio: 0.175, yRatio: 0.451, w: 26, h: 42, floors: 4 },
-      { side: 'right', xRatio: 0.805, yRatio: 0.451, w: 24, h: 38, floors: 3 },
-      { side: 'right', xRatio: 0.865, yRatio: 0.447, w: 17, h: 24, floors: 2 },
-      { side: 'right', xRatio: 0.930, yRatio: 0.444, w: 28, h: 46, floors: 4 }
+      { side: 'left', xRatio: 0.022, yRatio: 0.443, w: 18, h: 26, floors: 2, lightFill: 'rgba(254, 243, 199, 0.88)', darkFill: 'rgba(51, 65, 85, 0.90)' },
+      { side: 'left', xRatio: 0.046, yRatio: 0.445, w: 23, h: 36, floors: 3, lightFill: 'rgba(224, 242, 254, 0.90)', darkFill: 'rgba(30, 58, 95, 0.92)' },
+      { side: 'left', xRatio: 0.072, yRatio: 0.447, w: 16, h: 21, floors: 2, lightFill: 'rgba(254, 226, 226, 0.86)', darkFill: 'rgba(67, 56, 202, 0.55)' },
+      { side: 'left', xRatio: 0.098, yRatio: 0.448, w: 25, h: 42, floors: 4, lightFill: 'rgba(241, 245, 249, 0.90)', darkFill: 'rgba(15, 34, 58, 0.92)' },
+      { side: 'left', xRatio: 0.125, yRatio: 0.449, w: 17, h: 24, floors: 2, lightFill: 'rgba(220, 252, 231, 0.86)', darkFill: 'rgba(19, 78, 74, 0.85)' },
+      { side: 'left', xRatio: 0.150, yRatio: 0.450, w: 22, h: 33, floors: 3, lightFill: 'rgba(255, 237, 213, 0.88)', darkFill: 'rgba(120, 53, 15, 0.65)' },
+      { side: 'left', xRatio: 0.174, yRatio: 0.451, w: 26, h: 44, floors: 4, lightFill: 'rgba(224, 231, 255, 0.88)', darkFill: 'rgba(30, 41, 59, 0.92)' },
+      { side: 'left', xRatio: 0.198, yRatio: 0.452, w: 15, h: 19, floors: 2, lightFill: 'rgba(248, 250, 252, 0.88)', darkFill: 'rgba(51, 65, 85, 0.88)' },
+
+      { side: 'right', xRatio: 0.802, yRatio: 0.452, w: 16, h: 20, floors: 2, lightFill: 'rgba(254, 249, 195, 0.88)', darkFill: 'rgba(30, 58, 95, 0.90)' },
+      { side: 'right', xRatio: 0.826, yRatio: 0.451, w: 24, h: 38, floors: 3, lightFill: 'rgba(224, 242, 254, 0.90)', darkFill: 'rgba(51, 65, 85, 0.90)' },
+      { side: 'right', xRatio: 0.852, yRatio: 0.449, w: 18, h: 25, floors: 2, lightFill: 'rgba(254, 226, 226, 0.86)', darkFill: 'rgba(127, 29, 29, 0.62)' },
+      { side: 'right', xRatio: 0.878, yRatio: 0.448, w: 27, h: 45, floors: 4, lightFill: 'rgba(241, 245, 249, 0.90)', darkFill: 'rgba(15, 34, 58, 0.92)' },
+      { side: 'right', xRatio: 0.905, yRatio: 0.446, w: 17, h: 23, floors: 2, lightFill: 'rgba(220, 252, 231, 0.86)', darkFill: 'rgba(19, 78, 74, 0.85)' },
+      { side: 'right', xRatio: 0.930, yRatio: 0.444, w: 25, h: 40, floors: 3, lightFill: 'rgba(255, 237, 213, 0.88)', darkFill: 'rgba(120, 53, 15, 0.65)' },
+      { side: 'right', xRatio: 0.956, yRatio: 0.442, w: 29, h: 48, floors: 4, lightFill: 'rgba(224, 231, 255, 0.88)', darkFill: 'rgba(30, 41, 59, 0.92)' }
     ];
 
     // Sabah teması için süzülen bulutlar
@@ -598,35 +610,39 @@
       phase: Math.random() * Math.PI * 2
     }));
 
-    // Havada süzülen irili ufaklı kuşlar
+    // Havada daha yavaş süzülen irili ufaklı kuşlar
     const birds = [
-      { x: 0.14, y: 0.16, speed: 0.00011, dir: 1, scale: 0.65, phase: 0.2 },
-      { x: 0.19, y: 0.19, speed: 0.00010, dir: 1, scale: 0.52, phase: 1.1 },
-      { x: 0.34, y: 0.11, speed: 0.00013, dir: 1, scale: 0.95, phase: 2.0 },
-      { x: 0.46, y: 0.21, speed: 0.00009, dir: -1, scale: 0.75, phase: 2.8 },
-      { x: 0.62, y: 0.14, speed: 0.00012, dir: -1, scale: 1.05, phase: 3.7 },
-      { x: 0.68, y: 0.17, speed: 0.00011, dir: -1, scale: 0.58, phase: 4.5 },
-      { x: 0.83, y: 0.26, speed: 0.00009, dir: 1, scale: 0.82, phase: 5.3 }
+      { x: 0.14, y: 0.16, speed: 0.000052, dir: 1, scale: 0.65, phase: 0.2 },
+      { x: 0.19, y: 0.19, speed: 0.000048, dir: 1, scale: 0.52, phase: 1.1 },
+      { x: 0.34, y: 0.11, speed: 0.000060, dir: 1, scale: 0.95, phase: 2.0 },
+      { x: 0.46, y: 0.21, speed: 0.000044, dir: -1, scale: 0.75, phase: 2.8 },
+      { x: 0.62, y: 0.14, speed: 0.000055, dir: -1, scale: 1.05, phase: 3.7 },
+      { x: 0.68, y: 0.17, speed: 0.000050, dir: -1, scale: 0.58, phase: 4.5 },
+      { x: 0.83, y: 0.26, speed: 0.000046, dir: 1, scale: 0.82, phase: 5.3 }
     ];
 
     // Denizde yüzen irili ufaklı balık popülasyonu (Boğaz kanalı içinde)
     const fishes = [
-      { x: 410, yRatio: 0.59, speed: 0.46, dir: 1, scale: 0.58, phase: 0.2, colorLight: '#0284C7', colorDark: '#38BDF8' },
-      { x: 465, yRatio: 0.60, speed: 0.44, dir: 1, scale: 0.46, phase: 0.9, colorLight: '#0369A1', colorDark: '#7DD3FC' },
-      { x: 690, yRatio: 0.64, speed: 0.38, dir: -1, scale: 1.18, phase: 1.6, colorLight: '#1E3A5F', colorDark: '#BAE6FD' },
-      { x: 540, yRatio: 0.68, speed: 0.52, dir: 1, scale: 0.62, phase: 2.3, colorLight: '#0284C7', colorDark: '#38BDF8' },
-      { x: 585, yRatio: 0.69, speed: 0.50, dir: 1, scale: 0.44, phase: 2.9, colorLight: '#0F4C81', colorDark: '#7DD3FC' },
-      { x: 760, yRatio: 0.75, speed: 0.34, dir: -1, scale: 1.28, phase: 3.5, colorLight: '#0B192C', colorDark: '#E0F2FE' },
-      { x: 480, yRatio: 0.79, speed: 0.43, dir: 1, scale: 0.72, phase: 4.2, colorLight: '#0369A1', colorDark: '#38BDF8' },
-      { x: 650, yRatio: 0.84, speed: 0.36, dir: -1, scale: 0.52, phase: 4.9, colorLight: '#0284C7', colorDark: '#7DD3FC' },
-      { x: 720, yRatio: 0.88, speed: 0.29, dir: -1, scale: 1.12, phase: 5.6, colorLight: '#1E3A5F', colorDark: '#BAE6FD' }
+      { x: 420, yRatio: 0.59, speed: 0.65, dir: 1, scale: 0.58, phase: 0.2, colorLight: '#0284C7', colorDark: '#38BDF8' },
+      { x: 470, yRatio: 0.60, speed: 0.58, dir: 1, scale: 0.46, phase: 0.9, colorLight: '#0369A1', colorDark: '#7DD3FC' },
+      { x: 680, yRatio: 0.64, speed: 0.52, dir: -1, scale: 1.18, phase: 1.6, colorLight: '#1E3A5F', colorDark: '#BAE6FD' },
+      { x: 530, yRatio: 0.68, speed: 0.72, dir: 1, scale: 0.62, phase: 2.3, colorLight: '#0284C7', colorDark: '#38BDF8' },
+      { x: 580, yRatio: 0.69, speed: 0.68, dir: 1, scale: 0.44, phase: 2.9, colorLight: '#0F4C81', colorDark: '#7DD3FC' },
+      { x: 740, yRatio: 0.75, speed: 0.48, dir: -1, scale: 1.28, phase: 3.5, colorLight: '#0B192C', colorDark: '#E0F2FE' },
+      { x: 490, yRatio: 0.79, speed: 0.60, dir: 1, scale: 0.72, phase: 4.2, colorLight: '#0369A1', colorDark: '#38BDF8' },
+      { x: 640, yRatio: 0.84, speed: 0.54, dir: -1, scale: 0.52, phase: 4.9, colorLight: '#0284C7', colorDark: '#7DD3FC' },
+      { x: 710, yRatio: 0.88, speed: 0.45, dir: -1, scale: 1.12, phase: 5.6, colorLight: '#1E3A5F', colorDark: '#BAE6FD' },
+      { x: 560, yRatio: 0.62, speed: 0.62, dir: -1, scale: 0.55, phase: 6.1, colorLight: '#0369A1', colorDark: '#38BDF8' }
     ];
 
     document.getElementById('seaStateSelect').addEventListener('change', (e) => {
       seaMultiplier = e.target.value === 'calm' ? 0.45 : e.target.value === 'moderate' ? 1.0 : 1.75;
     });
     canvas.addEventListener('click', (e) => ripples.push({ x: e.clientX, y: e.clientY, radius: 5, alpha: 0.5 }));
-    function resizeCanvas() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+    function resizeCanvas() {
+      width = canvas.width = window.innerWidth || 1280;
+      height = canvas.height = window.innerHeight || 720;
+    }
     window.addEventListener('resize', resizeCanvas);
 
     const waveLayers = [
@@ -737,7 +753,7 @@
       ctx.restore();
     }
 
-    // Havada süzülen kuşlar
+    // Havada yavaş süzülen kuşlar
     function drawBirds(ts, isDark) {
       ctx.save();
       ctx.strokeStyle = isDark ? 'rgba(224, 242, 254, 0.72)' : 'rgba(15, 23, 42, 0.62)';
@@ -749,8 +765,8 @@
         if (b.dir === -1 && b.x < -0.06) b.x = 1.06;
 
         const bx = b.x * width;
-        const by = b.y * height + Math.sin(ts * 0.002 + b.phase) * 5;
-        const flap = Math.sin(ts * 0.011 + b.phase) * 5.5;
+        const by = b.y * height + Math.sin(ts * 0.0014 + b.phase) * 4.5;
+        const flap = Math.sin(ts * 0.0075 + b.phase) * 5;
 
         ctx.save();
         ctx.translate(bx, by);
@@ -774,14 +790,18 @@
       const maxX = width * 0.75;
       if (maxX <= minX) return;
 
+      if (fish.x < minX || fish.x > maxX) {
+        fish.x = minX + ((fish.x % (maxX - minX)) + (maxX - minX)) % (maxX - minX);
+      }
+
       fish.x += fish.speed * fish.dir;
       if (fish.dir === 1 && fish.x > maxX) fish.x = minX;
-      if (fish.dir === -1 && fish.x < maxX) fish.x = maxX;
+      if (fish.dir === -1 && fish.x < minX) fish.x = maxX;
 
-      const waveOffset = Math.sin(ts * 0.0024 + fish.phase) * (4.2 * seaMultiplier);
+      const waveOffset = Math.sin(ts * 0.0026 + fish.phase) * (4.5 * seaMultiplier);
       const fy = height * fish.yRatio + waveOffset;
-      const swimTilt = Math.cos(ts * 0.0024 + fish.phase) * 0.08;
-      const tailSwing = Math.sin(ts * 0.013 + fish.phase) * 0.4;
+      const swimTilt = Math.cos(ts * 0.0026 + fish.phase) * 0.08;
+      const tailSwing = Math.sin(ts * 0.014 + fish.phase) * 0.42;
       const bodyColor = isDark ? fish.colorDark : fish.colorLight;
 
       ctx.save();
@@ -829,7 +849,7 @@
       ctx.restore();
     }
 
-    // Kıyılardaki dengeli, irili ufaklı binalar
+    // Kıyılardaki 15 renkli, irili ufaklı bina
     function drawShoreBuildings(isDark) {
       ctx.save();
       shoreBuildings.forEach(b => {
@@ -838,9 +858,9 @@
         const x0 = bx - b.w / 2;
         const y0 = by - b.h;
 
-        ctx.fillStyle = isDark ? 'rgba(15, 34, 58, 0.88)' : 'rgba(241, 245, 249, 0.82)';
-        ctx.strokeStyle = isDark ? 'rgba(125, 211, 252, 0.28)' : 'rgba(15, 23, 42, 0.28)';
-        ctx.lineWidth = 1.2;
+        ctx.fillStyle = isDark ? b.darkFill : b.lightFill;
+        ctx.strokeStyle = isDark ? 'rgba(186, 230, 253, 0.30)' : 'rgba(15, 23, 42, 0.30)';
+        ctx.lineWidth = 1.1;
 
         ctx.beginPath();
         ctx.rect(x0, y0, b.w, b.h);
@@ -848,18 +868,17 @@
         ctx.stroke();
 
         // Küçük pencereler
-        const winFill = isDark ? 'rgba(253, 224, 71, 0.55)' : 'rgba(15, 23, 42, 0.35)';
-        ctx.fillStyle = winFill;
+        ctx.fillStyle = isDark ? 'rgba(253, 224, 71, 0.58)' : 'rgba(15, 23, 42, 0.34)';
         const cols = 2;
         const rows = b.floors;
-        const padX = 4;
-        const padY = 5;
+        const padX = 3.5;
+        const padY = 4.5;
         const cellW = (b.w - padX * 2) / cols;
         const cellH = (b.h - padY * 2) / rows;
 
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
-            ctx.fillRect(x0 + padX + c * cellW + 1, y0 + padY + r * cellH + 1, Math.max(2, cellW - 3), Math.max(2, cellH - 3));
+            ctx.fillRect(x0 + padX + c * cellW + 1, y0 + padY + r * cellH + 1, Math.max(2, cellW - 2.5), Math.max(2, cellH - 2.5));
           }
         }
       });
@@ -957,7 +976,7 @@
       ctx.restore();
     }
 
-    // Köprü direkleri uzatıldı (suyun ve alt tabakanın derinliklerine kadar rahatça iner)
+    // Uzun köprü direkleri
     function drawBridge(isDark) {
       const t1 = width * 0.24, t2 = width * 0.76, d1 = getBridgeDeckY(t1), top = d1 - 105;
       const towerBottom = height * 0.74;
@@ -1017,22 +1036,23 @@
     }
 
     function drawOcean(ts) {
+      const nowTs = ts || performance.now();
       ctx.clearRect(0, 0, width, height);
       const isDark = document.documentElement.classList.contains('dark');
 
-      // 0. Gökyüzü (Sabah: Güneş + Bulutlar, Gece: Hilal Ay + Yıldızlar) ve Havadaki Kuşlar
-      drawSky(ts, isDark);
-      drawBirds(ts, isDark);
+      // 0. Gökyüzü ve Havadaki Kuşlar
+      drawSky(nowTs, isDark);
+      drawBirds(nowTs, isDark);
 
-      // 1. Boğaz Suları, Gemiler ve Balık Popülasyonu
+      // 1. Boğaz Suları ve Gemiler
       waveLayers.forEach((layer, idx) => {
         ships.filter(s => s.layerIdx === idx).forEach(ship => {
           ship.x += ship.speed * ship.dir;
           if (ship.dir === 1 && ship.x > width * 0.78) ship.x = width * 0.22;
           if (ship.dir === -1 && ship.x < width * 0.22) ship.x = width * 0.78;
-          drawShip(ship, ts, isDark);
+          drawShip(ship, nowTs, isDark);
         });
-        const amp = layer.amp * seaMultiplier, yBase = height * layer.baseLine, t = ts * layer.speed + layer.phase;
+        const amp = layer.amp * seaMultiplier, yBase = height * layer.baseLine, t = nowTs * layer.speed + layer.phase;
         const grad = ctx.createLinearGradient(0, yBase - amp, 0, height);
         grad.addColorStop(0, isDark ? 'rgba(56,189,248,0.24)' : layer.cTop);
         grad.addColorStop(1, isDark ? 'rgba(6,14,26,0.92)' : layer.cBot);
@@ -1045,12 +1065,13 @@
         ctx.fillStyle = grad; ctx.fill();
       });
 
-      fishes.forEach(fish => drawFish(fish, ts, isDark));
-
-      // 2. Sayfanın En Altına Kadar Uzanan İki Yaka ve Dengeli Binalar
+      // 2. Sayfanın En Altına Kadar Uzanan İki Yaka ve 15 Renkli Bina
       drawFullShores(isDark);
 
-      // 3. Uzun Direkli Köprü ve Üzerinde İlerleyen Tırlar
+      // 3. Boğaz Sularında Yüzen Balıklar
+      fishes.forEach(fish => drawFish(fish, nowTs, isDark));
+
+      // 4. Uzun Direkli Köprü ve Üzerinde İlerleyen Tırlar
       drawBridge(isDark);
       trucks.forEach(tr => {
         tr.x += tr.speed * tr.dir;
@@ -1062,14 +1083,12 @@
       requestAnimationFrame(drawOcean);
     }
 
-    window.onload = function () {
-      if (localStorage.getItem('ls_theme') === 'dark') {
-        document.documentElement.classList.add('dark');
-      }
-      resizeCanvas();
-      loadState(true);
-      requestAnimationFrame(drawOcean);
-    };
+    if (localStorage.getItem('ls_theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+    resizeCanvas();
+    loadState(true);
+    requestAnimationFrame(drawOcean);
   </script>
 </body>
 </html>
