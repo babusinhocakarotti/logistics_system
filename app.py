@@ -1,256 +1,289 @@
-from flask import Flask, request, redirect, url_for, render_template_string
-from models import (
-    StandardPackage,
-    ExpressPackage,
-    FragilePackage,
-    Courier,
-    Weight,
-    LogisticsError,
-)
-from services import DeliverySystem
+from flask import Flask, render_template, jsonify, request
+from datetime import datetime, timedelta
+import random
+import webbrowser
+from threading import Timer
 
 app = Flask(__name__)
-STATE_FILE = "data/state.json"
 
-system = DeliverySystem()
-try:
-    system.load_from_file(STATE_FILE)
-except LogisticsError:
-    pass
+manual_hubs = []
+manual_couriers = []
+manual_packages = []
+manual_routes = []
+manual_logs = []
 
+def generate_fresh_dataset():
+    hub_pool = [
+        {"id": "HUB-IST", "name": "İstanbul Ambarlı Liman & Dağıtım", "city": "İstanbul", "capacity": 650, "role": "Ana Deniz & Kara Aktarma Merkezi"},
+        {"id": "HUB-IZM", "name": "İzmir Alsancak Deniz Hub", "city": "İzmir", "capacity": 480, "role": "Ege İhracat & Konteyner Terminali"},
+        {"id": "HUB-ANK", "name": "Ankara Anadolu Lojistik Üssü", "city": "Ankara", "capacity": 420, "role": "İç Anadolu Dağıtım & Konsolidasyon"},
+        {"id": "HUB-MRS", "name": "Mersin Akdeniz Konteyner Hub", "city": "Mersin", "capacity": 550, "role": "Akdeniz Serbest Bölge Liman Hub"},
+        {"id": "HUB-KCO", "name": "Kocaeli Körfez Aktarma Merkezi", "city": "Kocaeli", "capacity": 500, "role": "Sanayi & Ağır Yük Aktarma Üssü"},
+        {"id": "HUB-BRS", "name": "Bursa Gemlik Otomotiv Hub", "city": "Bursa", "capacity": 390, "role": "Ro-Ro & Yedek Parça Dağıtım Merkezi"},
+    ]
+    selected_hubs = [
+        {**h, "current_load": random.randint(int(h["capacity"] * 0.30), int(h["capacity"] * 0.82))}
+        for h in random.sample(hub_pool, random.randint(4, 6))
+    ] + manual_hubs
 
-def save_state():
-    system.save_to_file(STATE_FILE)
+    courier_pool = [
+        {"name": "Ahmet Yılmaz", "vehicle": "Tır (40ft Konteyner)", "capacity": 18000, "note": "Uzun yol şehirlerarası ağır yük taşıma"},
+        {"name": "Mehmet Demir", "vehicle": "Kamyonet (Frigorifik)", "capacity": 3200, "note": "Soğuk zincir & hassas kargo dağıtımı"},
+        {"name": "Ayşe Kaya", "vehicle": "Panelvan Express", "capacity": 1200, "note": "Şehir içi hızlı mikro dağıtım"},
+        {"name": "Burak Öztürk", "vehicle": "Ağır Nakliye Tırı", "capacity": 22000, "note": "Liman–Hub arası toplu konteyner transferi"},
+        {"name": "Zeynep Arslan", "vehicle": "Tenteli Lojistik Tırı", "capacity": 15000, "note": "Bölgesel hublar arası düzenli hat"},
+        {"name": "Emre Şahin", "vehicle": "Kamyonet", "capacity": 2800, "note": "Orta ölçekli ticari kargo sevkiyatı"},
+    ]
+    selected_couriers = []
+    for i, item in enumerate(random.sample(courier_pool, random.randint(4, 6)), start=1):
+        selected_couriers.append({
+            "id": f"CUR-{10 + i}",
+            "name": item["name"],
+            "vehicle": item["vehicle"],
+            "capacity": item["capacity"],
+            "status": random.choice(["Müsait", "Görevde", "Görevde"]),
+            "hub_id": random.choice(selected_hubs)["id"],
+            "note": item["note"]
+        })
+    selected_couriers.extend(manual_couriers)
 
+    selected_routes = []
+    used_pairs = set()
+    attempts = 0
+    target_routes = random.randint(4, 6)
+    while len(selected_routes) < target_routes and attempts < 50:
+        attempts += 1
+        h1, h2 = random.sample(selected_hubs, 2)
+        pair = (h1["id"], h2["id"])
+        if pair not in used_pairs:
+            used_pairs.add(pair)
+            dist = random.randint(240, 920)
+            selected_routes.append({
+                "id": f"RT-{100 + len(selected_routes) + 1}",
+                "origin_hub": h1["id"],
+                "destination_hub": h2["id"],
+                "distance_km": dist,
+                "estimated_hours": round(dist / random.uniform(74.0, 82.0), 1),
+                "corridor": f"{h1['city']} – {h2['city']} Lojistik Koridoru"
+            })
+    selected_routes.extend(manual_routes)
 
-BASE_TEMPLATE = """
-<!doctype html>
-<html lang="tr">
-<head>
-  <meta charset="utf-8">
-  <title>Logistics Management System</title>
-  <style>
-    body { font-family: Arial, sans-serif; max-width: 960px; margin: 24px auto; padding: 0 16px; color: #222; }
-    nav a { margin-right: 14px; font-weight: bold; text-decoration: none; color: #0b5ed7; }
-    table { border-collapse: collapse; width: 100%; margin: 12px 0; }
-    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
-    th { background: #f4f4f4; }
-    .box { border: 1px solid #ddd; padding: 12px; margin: 12px 0; border-radius: 6px; }
-    .err { color: #b00020; font-weight: bold; }
-    input, select, button { padding: 6px; margin: 4px; }
-  </style>
-</head>
-<body>
-  <h1>Logistics Management System</h1>
-  <nav>
-    <a href="/">Paketler & Kuryeler</a>
-    <a href="/reports">Rapor & Loglar</a>
-    <a href="/analytics">Analitik & Anomaliler</a>
-  </nav>
-  <hr>
-  {% if error %}<p class="err">Hata: {{ error }}</p>{% endif %}
-  {{ content | safe }}
-</body>
-</html>
-"""
+    pkg_scenarios = [
+        ("Tekstil & Hazır Giyim Paleti", "Hazırlanıyor"),
+        ("Otomotiv Yedek Parça Sandığı", "Yolda"),
+        ("Medikal & Soğuk Zincir Kolisi", "Yolda"),
+        ("Endüstriyel Elektronik Ekipman", "Teslim Edildi"),
+        ("Gıda & İhracat Konteyner Yükü", "Hazırlanıyor"),
+        ("E-Ticaret Konsolide Kargo", "Teslim Edildi"),
+    ]
+    selected_packages = []
+    used_nums = set()
+    for desc, default_st in random.sample(pkg_scenarios, random.randint(4, 6)):
+        rt = random.choice(selected_routes)
+        num = random.randint(3100, 9890)
+        while num in used_nums:
+            num = random.randint(3100, 9890)
+        used_nums.add(num)
+        selected_packages.append({
+            "id": f"PKG-{num}",
+            "description": desc,
+            "weight": round(random.uniform(22.0, 460.0), 1),
+            "origin_hub": rt["origin_hub"],
+            "destination_hub": rt["destination_hub"],
+            "courier_id": random.choice(selected_couriers)["id"],
+            "status": default_st
+        })
+    selected_packages = manual_packages + selected_packages
 
+    now = datetime.now()
+    log_samples = [
+        ("INFO", f"[Paket Oluşturma] {selected_packages[0]['id']} ({selected_packages[0]['description']}) sisteme kaydedildi."),
+        ("INFO", f"[Kurye Atama] {selected_packages[0]['id']} paketi {selected_packages[0]['courier_id']} aracına zimmetlendi."),
+        ("SUCCESS", f"[Teslimat Döngüsü] {selected_routes[0]['id']} ({selected_routes[0]['origin_hub']} → {selected_routes[0]['destination_hub']}) köprü geçişi tamamlandı."),
+        ("WARNING", f"[Kapasite Kontrolü] {selected_hubs[0]['id']} ({selected_hubs[0]['name']}) doluluk oranı izleme eşiğinde."),
+        ("SUCCESS", f"[Durum Güncelleme] {selected_packages[-1]['id']} alıcı hub noktasına başarıyla teslim edildi."),
+    ]
+    generated_logs = manual_logs + [
+        {
+            "time": (now - timedelta(minutes=i * 7)).strftime("%d.%m.%Y %H:%M"),
+            "level": lvl,
+            "message": msg
+        }
+        for i, (lvl, msg) in enumerate(log_samples[:random.randint(4, 5)])
+    ]
+
+    anomaly_samples = [
+        {
+            "id": f"ANM-{random.randint(101, 499)}",
+            "type": "Hub Doluluk Eşiği Uyarısı",
+            "entity": selected_hubs[0]["id"],
+            "description": f"{selected_hubs[0]['name']} doluluk oranı %{int((selected_hubs[0]['current_load']/selected_hubs[0]['capacity'])*100)} seviyesine ulaştı; yeni yükler alternatif hub'a yönlendirilebilir."
+        },
+        {
+            "id": f"ANM-{random.randint(500, 899)}",
+            "type": "Köprü & Koridor Trafik Sapması",
+            "entity": selected_routes[0]["id"],
+            "description": f"{selected_routes[0]['origin_hub']} → {selected_routes[0]['destination_hub']} hattında ağır vasıta yoğunluğu nedeniyle tahmini varış süresine +25 dk eklendi."
+        },
+        {
+            "id": f"ANM-{random.randint(900, 999)}",
+            "type": "Deniz & Liman Dalga Optimizasyonu",
+            "entity": selected_packages[0]["id"],
+            "description": f"{selected_packages[0]['origin_hub']} çıkışlı deniz aktarmasında dalga yüksekliği nedeniyle seyir hızı güvenli moda alındı."
+        },
+        {
+            "id": f"ANM-{random.randint(210, 390)}",
+            "type": "Araç Kapasite & Yük Dengeleme",
+            "entity": selected_couriers[0]["id"],
+            "description": f"{selected_couriers[0]['vehicle']} için aks ağırlık dağılımı ve rota yakıt verimliliği yeniden hesaplandı."
+        }
+    ]
+    selected_anomalies = random.sample(anomaly_samples, random.randint(3, 4))
+
+    return {
+        "hubs": selected_hubs,
+        "couriers": selected_couriers,
+        "packages": selected_packages,
+        "routes": selected_routes,
+        "logs": generated_logs,
+        "anomalies": selected_anomalies
+    }
+
+current_state = generate_fresh_dataset()
 
 @app.route("/")
 def index():
-    error = request.args.get("error", "")
-    pkg_rows = ""
-    for p in system.packages.values():
-        fee = system.calculate_estimated_cost(p)
-        pkg_rows += (
-            f"<tr><td>{p.tracking_id}</td><td>{p.package_type}</td><td>{p.destination}</td>"
-            f"<td>{p.weight}</td><td>{p.priority}</td><td>{p.status}</td>"
-            f"<td>{fee} {system.tariffs['currency']}</td><td>{p.assigned_courier_id or '-'}</td></tr>"
-        )
+    return render_template("index.html")
 
-    courier_rows = ""
-    for c in system.couriers.values():
-        courier_rows += (
-            f"<tr><td>{c.courier_id}</td><td>{c.name}</td>"
-            f"<td>{c.current_load} / {c.max_weight_capacity}</td>"
-            f"<td><form method='post' action='/deliver/{c.courier_id}' style='display:inline;'>"
-            f"<button type='submit'>Teslimatları Tamamla</button></form></td></tr>"
-        )
+@app.route("/api/state", methods=["GET"])
+def get_state():
+    global current_state
+    if request.args.get("fresh") == "1":
+        current_state = generate_fresh_dataset()
+    return jsonify(current_state)
 
-    content = f"""
-    <div class="box">
-      <h3>Yeni Paket Ekle</h3>
-      <form method="post" action="/packages/add">
-        <input name="tracking_id" placeholder="Takip ID (ör: TRK101)" required>
-        <select name="pkg_type">
-          <option value="Standard">Standard</option>
-          <option value="Express">Express</option>
-          <option value="Fragile">Fragile</option>
-        </select>
-        <input name="destination" placeholder="Varış (ör: Kadikoy)" required>
-        <input name="weight" type="number" step="0.1" placeholder="Ağırlık (kg)" required>
-        <select name="priority">
-          <option value="1">1 - Yüksek</option>
-          <option value="2" selected>2 - Orta</option>
-          <option value="3">3 - Düşük</option>
-        </select>
-        <input name="sender" placeholder="Gönderici" required>
-        <input name="recipient" placeholder="Alıcı" required>
-        <button type="submit">Kaydet</button>
-      </form>
-    </div>
+@app.route("/api/hubs", methods=["POST"])
+def create_hub():
+    data = request.get_json(force=True)
+    hub_id = data.get("id", "").strip().upper()
+    if not hub_id:
+        return jsonify({"error": "Hub ID boş olamaz."}), 400
+    if any(h["id"] == hub_id for h in current_state["hubs"]):
+        return jsonify({"error": f"{hub_id} zaten sistemde kayıtlı."}), 400
 
-    <div class="box">
-      <h3>Yeni Kurye Ekle & Paket Ata</h3>
-      <form method="post" action="/couriers/add">
-        <input name="courier_id" placeholder="Kurye ID (ör: C01)" required>
-        <input name="name" placeholder="Ad Soyad" required>
-        <input name="max_weight" type="number" step="0.5" placeholder="Max Kapasite (kg)" required>
-        <button type="submit">Kurye Ekle</button>
-      </form>
-      <form method="post" action="/assign">
-        <input name="tracking_id" placeholder="Paket ID" required>
-        <input name="courier_id" placeholder="Kurye ID" required>
-        <button type="submit">Kuryeye Ata</button>
-      </form>
-    </div>
+    new_hub = {
+        "id": hub_id,
+        "name": data.get("name", "").strip(),
+        "city": data.get("city", "").strip(),
+        "capacity": int(data.get("capacity", 300)),
+        "current_load": 0,
+        "role": data.get("role", "Bölgesel Dağıtım Merkezi").strip() or "Bölgesel Dağıtım Merkezi"
+    }
+    manual_hubs.append(new_hub)
+    current_state["hubs"].append(new_hub)
+    current_state["logs"].insert(0, {
+        "time": datetime.now().strftime("%d.%m.%Y %H:%M"),
+        "level": "SUCCESS",
+        "message": f"[Hub Eklendi] {new_hub['id']} - {new_hub['name']} ({new_hub['city']}, Kapasite: {new_hub['capacity']})"
+    })
+    return jsonify(new_hub), 201
 
-    <h3>Kayıtlı Paketler ({len(system.packages)})</h3>
-    <table>
-      <tr><th>ID</th><th>Tip</th><th>Varış</th><th>Ağırlık</th><th>Öncelik</th><th>Durum</th><th>Ücret</th><th>Kurye</th></tr>
-      {pkg_rows or '<tr><td colspan="8">Henüz paket yok.</td></tr>'}
-    </table>
+@app.route("/api/couriers", methods=["POST"])
+def create_courier():
+    data = request.get_json(force=True)
+    courier_id = data.get("id", "").strip().upper()
+    if not courier_id:
+        return jsonify({"error": "Kurye ID boş olamaz."}), 400
+    if any(c["id"] == courier_id for c in current_state["couriers"]):
+        return jsonify({"error": f"{courier_id} zaten kayıtlı."}), 400
 
-    <h3>Kuryeler ({len(system.couriers)})</h3>
-    <table>
-      <tr><th>ID</th><th>Ad</th><th>Yük / Kapasite</th><th>İşlem</th></tr>
-      {courier_rows or '<tr><td colspan="4">Henüz kurye yok.</td></tr>'}
-    </table>
-    """
-    return render_template_string(BASE_TEMPLATE, content=content, error=error)
+    new_courier = {
+        "id": courier_id,
+        "name": data.get("name", "").strip(),
+        "vehicle": data.get("vehicle", "").strip(),
+        "capacity": int(data.get("capacity", 1000)),
+        "status": "Müsait",
+        "hub_id": data.get("hub_id", ""),
+        "note": "Manuel eklenen filo aracı"
+    }
+    manual_couriers.append(new_courier)
+    current_state["couriers"].append(new_courier)
+    current_state["logs"].insert(0, {
+        "time": datetime.now().strftime("%d.%m.%Y %H:%M"),
+        "level": "SUCCESS",
+        "message": f"[Kurye Eklendi] {new_courier['id']} - {new_courier['name']} ({new_courier['vehicle']})"
+    })
+    return jsonify(new_courier), 201
 
+@app.route("/api/packages", methods=["POST"])
+def create_package():
+    data = request.get_json(force=True)
+    origin = data.get("origin_hub")
+    dest = data.get("destination_hub")
+    if origin == dest:
+        return jsonify({"error": "Çıkış Hub ile Varış Hub aynı olamaz."}), 400
 
-@app.route("/packages/add", methods=["POST"])
-def add_package():
-    try:
-        pkg_type = request.form["pkg_type"]
-        cls_map = {"Standard": StandardPackage, "Express": ExpressPackage, "Fragile": FragilePackage}
-        pkg_cls = cls_map.get(pkg_type, StandardPackage)
-        pkg = pkg_cls(
-            tracking_id=request.form["tracking_id"],
-            destination=request.form["destination"],
-            weight=Weight(float(request.form["weight"]), "kg"),
-            priority=int(request.form["priority"]),
-            sender=request.form["sender"],
-            recipient=request.form["recipient"],
-        )
-        system.register_package(pkg, strict=True)
-        save_state()
-        return redirect(url_for("index"))
-    except (ValueError, TypeError, LogisticsError) as exc:
-        return redirect(url_for("index", error=str(exc)))
+    new_pkg = {
+        "id": f"PKG-{random.randint(3100, 9950)}",
+        "description": data.get("description", "Standart Ticari Kargo").strip() or "Standart Ticari Kargo",
+        "weight": float(data.get("weight", 10.0)),
+        "origin_hub": origin,
+        "destination_hub": dest,
+        "courier_id": data.get("courier_id") or "Atanmadı",
+        "status": "Hazırlanıyor"
+    }
+    manual_packages.insert(0, new_pkg)
+    current_state["packages"].insert(0, new_pkg)
+    current_state["logs"].insert(0, {
+        "time": datetime.now().strftime("%d.%m.%Y %H:%M"),
+        "level": "SUCCESS",
+        "message": f"[Paket Oluşturuldu] {new_pkg['id']} ({new_pkg['description']} | {origin} → {dest})"
+    })
+    return jsonify(new_pkg), 201
 
+@app.route("/api/packages/<pkg_id>/status", methods=["PATCH"])
+def update_package_status(pkg_id):
+    statuses = ["Hazırlanıyor", "Yolda", "Teslim Edildi"]
+    for pkg in current_state["packages"]:
+        if pkg["id"] == pkg_id:
+            next_idx = (statuses.index(pkg["status"]) + 1) % len(statuses)
+            pkg["status"] = statuses[next_idx]
+            current_state["logs"].insert(0, {
+                "time": datetime.now().strftime("%d.%m.%Y %H:%M"),
+                "level": "SUCCESS" if pkg["status"] == "Teslim Edildi" else "INFO",
+                "message": f"[Durum Güncellendi] {pkg_id} → '{pkg['status']}'"
+            })
+            return jsonify(pkg)
+    return jsonify({"error": "Paket bulunamadı"}), 404
 
-@app.route("/couriers/add", methods=["POST"])
-def add_courier():
-    try:
-        c = Courier(
-            courier_id=request.form["courier_id"],
-            name=request.form["name"],
-            max_weight_capacity=Weight(float(request.form["max_weight"]), "kg"),
-        )
-        system.register_courier(c)
-        save_state()
-        return redirect(url_for("index"))
-    except (ValueError, TypeError, LogisticsError) as exc:
-        return redirect(url_for("index", error=str(exc)))
+@app.route("/api/routes", methods=["POST"])
+def create_route():
+    data = request.get_json(force=True)
+    origin = data.get("origin_hub")
+    dest = data.get("destination_hub")
+    if origin == dest:
+        return jsonify({"error": "Başlangıç ve varış hub aynı olamaz."}), 400
 
+    new_route = {
+        "id": f"RT-{100 + len(current_state['routes']) + 1}",
+        "origin_hub": origin,
+        "destination_hub": dest,
+        "distance_km": float(data.get("distance_km", 100)),
+        "estimated_hours": float(data.get("estimated_hours", 2.0)),
+        "corridor": f"{origin} – {dest} Özel Lojistik Hattı"
+    }
+    manual_routes.append(new_route)
+    current_state["routes"].append(new_route)
+    current_state["logs"].insert(0, {
+        "time": datetime.now().strftime("%d.%m.%Y %H:%M"),
+        "level": "SUCCESS",
+        "message": f"[Rota Tanımlandı] {new_route['id']} ({origin} → {dest}, {new_route['distance_km']} km)"
+    })
+    return jsonify(new_route), 201
 
-@app.route("/assign", methods=["POST"])
-def assign_package():
-    try:
-        system.assign_package_to_courier(request.form["tracking_id"], request.form["courier_id"], strict=True)
-        save_state()
-        return redirect(url_for("index"))
-    except (ValueError, TypeError, LogisticsError) as exc:
-        return redirect(url_for("index", error=str(exc)))
-
-
-@app.route("/deliver/<courier_id>", methods=["POST"])
-def deliver_packages(courier_id: str):
-    system.complete_courier_deliveries(courier_id)
-    save_state()
-    return redirect(url_for("index"))
-
-
-@app.route("/reports")
-def reports():
-    summary = system.generate_monthly_summary()
-    total_w = system.compute_total_weight_from_logs("REGISTER")
-
-    summary_rows = "".join(
-        f"<tr><td>{m}</td><td>{d['total_operations']}</td><td>{d['registered_count']}</td>"
-        f"<td>{d['delivered_count']}</td><td>{d['total_registered_weight_kg']} kg</td></tr>"
-        for m, d in summary.items()
-    )
-    log_rows = "".join(
-        f"<tr><td>{l.timestamp.strftime('%Y-%m-%d %H:%M:%S')}</td><td>{l.operation_type}</td>"
-        f"<td>{l.tracking_id}</td><td>{l.value} kg</td><td>{l.resulting_state}</td><td>{l.details}</td></tr>"
-        for l in reversed(system.operation_logs)
-    )
-
-    content = f"""
-    <h3>Aylık Özet Raporu (Loglardan İteratif Toplam Ağırlık: {total_w})</h3>
-    <table>
-      <tr><th>Ay</th><th>Toplam İşlem</th><th>Kayıt</th><th>Teslim</th><th>Toplam Ağırlık</th></tr>
-      {summary_rows or '<tr><td colspan="5">Henüz kayıt yok.</td></tr>'}
-    </table>
-
-    <h3>İşlem Geçmişi (Operation Logs)</h3>
-    <table>
-      <tr><th>Tarih</th><th>İşlem</th><th>Takip ID</th><th>Değer</th><th>Sonuç Durum</th><th>Detay</th></tr>
-      {log_rows or '<tr><td colspan="6">Henüz log yok.</td></tr>'}
-    </table>
-    """
-    return render_template_string(BASE_TEMPLATE, content=content, error="")
-
-
-@app.route("/analytics")
-def analytics():
-    stats = system.get_analytics()
-    anomalies = system.detect_anomalies()
-
-    top_dest_rows = "".join(
-        f"<tr><td>{item['destination']}</td><td>{item['count']}</td></tr>"
-        for item in stats["top_3_destinations"]
-    )
-    anomaly_rows = "".join(
-        f"<tr><td>{a['rule']}</td><td>{a['tracking_id']}</td><td>{a['reason']}</td></tr>"
-        for a in anomalies
-    )
-
-    content = f"""
-    <div class="box">
-      <h3>Sistem Analitiği</h3>
-      <p><strong>Toplam Paket:</strong> {stats['total_packages']} |
-         <strong>Teslim Edilen:</strong> {stats['delivered_packages']} |
-         <strong>Başarı Oranı:</strong> %{stats['delivery_success_ratio_percent']} |
-         <strong>En Yoğun Dönem:</strong> {stats['busiest_period']}</p>
-    </div>
-
-    <h3>En Çok Gönderim Yapılan İlk 3 Varış Noktası (Top-3)</h3>
-    <table>
-      <tr><th>Varış Noktası</th><th>Paket Sayısı</th></tr>
-      {top_dest_rows or '<tr><td colspan="2">Veri yok.</td></tr>'}
-    </table>
-
-    <h3>Kural Tabanlı Anomali Tespiti</h3>
-    <table>
-      <tr><th>Kural</th><th>Takip ID</th><th>Açıklama</th></tr>
-      {anomaly_rows or '<tr><td colspan="3">Anomali tespit edilmedi.</td></tr>'}
-    </table>
-    """
-    return render_template_string(BASE_TEMPLATE, content=content, error="")
-
+def open_browser():
+    webbrowser.open_new("http://127.0.0.1:5000")
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    Timer(1, open_browser).start()
+    app.run(debug=True, use_reloader=False)

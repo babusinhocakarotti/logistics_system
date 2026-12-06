@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="tr" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Logistics System — Lojistik Yönetim Paneli</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'], display: ['Plus Jakarta Sans', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+          colors: { navy: { 700: '#1E3A5F', 800: '#10243E', 900: '#0B192C', 950: '#060E1A' } }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { overflow-x: hidden; }
+    #oceanCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: auto; }
+    .panel-card { backdrop-filter: blur(11px); -webkit-backdrop-filter: blur(11px); }
+    select, option { background-color: #ffffff; color: #0B192C; }
+    html.dark select, html.dark option { background-color: #0B192C; color: #ffffff; }
+  </style>
+</head>
+<body class="bg-white text-navy-900 dark:bg-navy-950 dark:text-slate-100 font-sans antialiased transition-colors duration-300">
+
+  <canvas id="oceanCanvas"></canvas>
+  <div id="toastBox" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-xs font-semibold"></div>
+
+  <div class="relative z-10 min-h-screen flex flex-col pointer-events-none">
+    <!-- Üst Başlık ve Sekmeler -->
+    <header class="pointer-events-auto bg-white/90 dark:bg-navy-900/92 backdrop-blur-md border-b border-navy-900/10 dark:border-sky-300/20 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="h-16 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-navy-900 dark:bg-white text-white dark:text-navy-950 flex items-center justify-center font-display font-extrabold text-sm">LS</div>
+            <div>
+              <h1 class="font-display font-bold text-lg text-navy-900 dark:text-white leading-none">Logistics System</h1>
+              <p class="text-xs text-slate-500 dark:text-sky-200/80 mt-1">İstanbul Boğazı &amp; Ulusal Lojistik Operasyon Yönetimi</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2.5 text-xs">
+            <button onclick="loadState(true)" class="hidden sm:inline-flex px-3 py-1.5 rounded-lg border border-navy-900/15 dark:border-sky-300/30 bg-white dark:bg-navy-800 font-semibold text-navy-900 dark:text-sky-200 hover:bg-slate-100 dark:hover:bg-navy-700 cursor-pointer">
+              Yeni Örnek Senaryo Üret
+            </button>
+            <div class="hidden md:flex items-center gap-2">
+              <span class="text-slate-500 dark:text-sky-200 font-medium">Deniz:</span>
+              <select id="seaStateSelect" class="px-2.5 py-1.5 rounded-lg border border-navy-900/15 dark:border-sky-300/30 font-semibold cursor-pointer">
+                <option value="calm">Sakin</option>
+                <option value="moderate" selected>Orta Dalga</option>
+                <option value="rough">Açık Deniz</option>
+              </select>
+            </div>
+            <button id="themeToggle" class="px-3.5 py-1.5 rounded-lg bg-navy-900 dark:bg-white text-white dark:text-navy-950 font-semibold shadow-sm cursor-pointer">
+              Tema Değiştir
+            </button>
+          </div>
+        </div>
+        <nav class="flex items-center gap-6 -mb-px overflow-x-auto text-sm font-semibold">
+          <button onclick="switchTab('packages')" id="tab-packages" class="tab-btn py-3 border-b-2 border-navy-900 dark:border-white text-navy-900 dark:text-white whitespace-nowrap cursor-pointer">📦 Paket Yönetimi</button>
+          <button onclick="switchTab('hubs')" id="tab-hubs" class="tab-btn py-3 border-b-2 border-transparent text-slate-500 dark:text-sky-200/70 whitespace-nowrap cursor-pointer">🏢 Hub Merkezleri</button>
+          <button onclick="switchTab('couriers')" id="tab-couriers" class="tab-btn py-3 border-b-2 border-transparent text-slate-500 dark:text-sky-200/70 whitespace-nowrap cursor-pointer">🚚 Kurye &amp; Araçlar</button>
+          <button onclick="switchTab('routes')" id="tab-routes" class="tab-btn py-3 border-b-2 border-transparent text-slate-500 dark:text-sky-200/70 whitespace-nowrap cursor-pointer">🗺️ Rotalar</button>
+          <button onclick="switchTab('reports')" id="tab-reports" class="tab-btn py-3 border-b-2 border-transparent text-slate-500 dark:text-sky-200/70 whitespace-nowrap cursor-pointer">📊 Rapor &amp; Loglar</button>
+          <button onclick="switchTab('analytics')" id="tab-analytics" class="tab-btn py-3 border-b-2 border-transparent text-slate-500 dark:text-sky-200/70 whitespace-nowrap cursor-pointer">📈 Analitik &amp; Anomaliler</button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Ana İçerik -->
+    <main class="pointer-events-auto max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 space-y-6 relative z-20">
+      <!-- Özet Sayaçlar -->
+      <section class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-4 rounded-xl shadow-sm">
+          <p class="text-xs font-semibold text-slate-500 dark:text-sky-200/80 uppercase">Toplam Paket</p>
+          <p id="statPackages" class="font-display text-2xl font-extrabold text-navy-900 dark:text-white mt-1">0</p>
+        </div>
+        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-4 rounded-xl shadow-sm">
+          <p class="text-xs font-semibold text-slate-500 dark:text-sky-200/80 uppercase">Aktif Hub</p>
+          <p id="statHubs" class="font-display text-2xl font-extrabold text-sky-700 dark:text-sky-300 mt-1">0</p>
+        </div>
+        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-4 rounded-xl shadow-sm">
+          <p class="text-xs font-semibold text-slate-500 dark:text-sky-200/80 uppercase">Kayıtlı Kurye / Tır</p>
+          <p id="statCouriers" class="font-display text-2xl font-extrabold text-navy-800 dark:text-white mt-1">0</p>
+        </div>
+        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-4 rounded-xl shadow-sm">
+          <p class="text-xs font-semibold text-slate-500 dark:text-sky-200/80 uppercase">Tanımlı Rota</p>
+          <p id="statRoutes" class="font-display text-2xl font-extrabold text-slate-700 dark:text-sky-200 mt-1">0</p>
+        </div>
+      </section>
+
+      <!-- 1. PAKET YÖNETİMİ -->
+      <section id="view-packages" class="tab-view space-y-5">
+        <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
+          <span class="font-bold uppercase text-sky-700 dark:text-sky-300">Sunum &amp; İşlev Rehberi (Paket Yönetimi):</span>
+          Yeni kargo kaydı oluşturulur, çıkış/varış Hub ve araç atanır. <strong>"Durum İlerlet"</strong> ile <em>Hazırlanıyor → Yolda → Teslim Edildi</em> döngüsü test edilir.
+        </div>
+        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
+          <h2 class="font-display text-base font-bold mb-3">Yeni Paket Oluştur</h2>
+          <form id="packageForm" class="grid grid-cols-1 sm:grid-cols-6 gap-3">
+            <input id="pkgDesc" type="text" required placeholder="İçerik (Örn: Tekstil Paleti)" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
+            <input id="pkgWeight" type="number" step="0.1" min="0.1" required placeholder="Ağırlık (kg)" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
+            <select id="pkgOrigin" required class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 text-sm cursor-pointer"></select>
+            <select id="pkgDest" required class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 text-sm cursor-pointer"></select>
+            <select id="pkgCourier" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 text-sm cursor-pointer"></select>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-navy-900 dark:bg-white text-white dark:text-navy-950 text-sm font-semibold cursor-pointer">+ Paket Ekle</button>
+          </form>
+        </div>
+        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 rounded-xl shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-navy-900/10 dark:border-sky-300/20 bg-slate-100/80 dark:bg-navy-950/80 text-xs font-bold uppercase text-slate-600 dark:text-sky-200">
+                  <th class="py-3 px-4">Paket ID</th><th class="py-3 px-4">Yük Açıklaması</th><th class="py-3 px-4">Ağırlık</th><th class="py-3 px-4">Çıkış → Varış</th><th class="py-3 px-4">Atanan Araç</th><th class="py-3 px-4">Durum</th><th class="py-3 px-4 text-right">İşlem</th>
+                </tr>
+              </thead>
+              <tbody id="packagesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. HUB MERKEZLERİ -->
+      <section id="view-hubs" class="tab-view hidden space-y-5">
+        <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
+          <span class="font-bold uppercase text-sky-700 dark:text-sky-300">Sunum &amp; İşlev Rehberi (Hub Merkezleri):</span>
+          Ana lojistik üslerini yönetir. Yeni Hub eklendiğinde tüm seçim listelerine anında yansır.
+        </div>
+        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
+          <h2 class="font-display text-base font-bold mb-3">Yeni Hub Merkezi Ekle</h2>
+          <form id="hubForm" class="grid grid-cols-1 sm:grid-cols-6 gap-3">
+            <input id="hubId" type="text" required placeholder="Kod (Örn: HUB-ADA)" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
+            <input id="hubName" type="text" required placeholder="Merkez Adı" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
+            <input id="hubCity" type="text" required placeholder="Şehir" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
+            <input id="hubCapacity" type="number" min="50" required placeholder="Kapasite" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
+            <input id="hubRole" type="text" placeholder="İşlev (Örn: Liman)" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
+            <button type="submit" class="px-4 py-2 rounded-lg bg-navy-900 dark:bg-white text-white dark:text-navy-950 text-sm font-semibold cursor-pointer">+ Hub Ekle</button>
+          </form>
+        </div>
+        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 rounded-xl shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-navy-900/10 dark:border-sky-300/20 bg-slate-100/80 dark:bg-navy-950/80 text-xs font-bold uppercase text-slate-600 dark:text-sky-200">
+                  <th class="py-3 px-4">Hub ID</th><th class="py-3 px-4">Merkez Adı</th><th class="py-3 px-4">Şehir</th><th class="py-3 px-4">İşlev</th><th class="py-3 px-4">Yük / Kapasite</th>
+                </tr>
+              </thead>
+              <tbody id="hubsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. KURYE & ARAÇLAR -->
+      <section id="view-couriers" class="tab-view hidden space-y-5">
+        <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
+          <span class="font-bold uppercase text-sky-700 dark:text-sky-300">Sunum &amp; İşlev Rehberi (Kurye &amp; Araçlar):</span>
+          Taşıma kapasitesine ve araç tipine göre filo personelini yönetir.
+        </div>
+        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
+          <h2 class="font-display text-base font-bold mb-3">Yeni Kurye / Araç Ekle</h2>
+          <form id="courierForm" class="grid grid-cols-1 sm:grid-cols-6 gap-3">
+            <input id="courierId" type="text" required placeholder="ID (CUR-25)" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
+            <input id="courierName" type="text" required placeholder="Ad Soyad" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
+            <input id="courierVehicle" type="text" required placeholder="Araç (Tır / Panelvan)" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
+            <input id="courierCapacity" type="number" min="100" required placeholder="Kapasite (kg)" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
+            <select id="courierHub" required class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 text-sm cursor-pointer"></select>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-navy-900 dark:bg-white text-white dark:text-navy-950 text-sm font-semibold cursor-pointer">+ Araç Ekle</button>
+          </form>
+        </div>
+        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 rounded-xl shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-navy-900/10 dark:border-sky-300/20 bg-slate-100/80 dark:bg-navy-950/80 text-xs font-bold uppercase text-slate-600 dark:text-sky-200">
+                  <th class="py-3 px-4">Kurye ID</th><th class="py-3 px-4">Sürücü</th><th class="py-3 px-4">Araç</th><th class="py-3 px-4">Kapasite</th><th class="py-3 px-4">Bağlı Hub</th><th class="py-3 px-4">Durum</th>
+                </tr>
+              </thead>
+              <tbody id="couriersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. ROTALAR -->
+      <section id="view-routes" class="tab-view hidden space-y-5">
+        <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
+          <span class="font-bold uppercase text-sky-700 dark:text-sky-300">Sunum &amp; İşlev Rehberi (Rotalar):</span>
+          İki Hub arasındaki mesafeyi (km) ve tahmini transit süresini (saat) tanımlar.
+        </div>
+        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
+          <h2 class="font-display text-base font-bold mb-3">Yeni Rota Tanımla</h2>
+          <form id="routeForm" class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+            <select id="routeOrigin" required class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 text-sm cursor-pointer"></select>
+            <select id="routeDest" required class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 text-sm cursor-pointer"></select>
+            <input id="routeDistance" type="number" step="0.1" min="1" required placeholder="Mesafe (km)" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
+            <input id="routeHours" type="number" step="0.1" min="0.5" required placeholder="Süre (saat)" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
+            <button type="submit" class="px-4 py-2 rounded-lg bg-navy-900 dark:bg-white text-white dark:text-navy-950 text-sm font-semibold cursor-pointer">+ Rota Ekle</button>
+          </form>
+        </div>
+        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 rounded-xl shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-navy-900/10 dark:border-sky-300/20 bg-slate-100/80 dark:bg-navy-950/80 text-xs font-bold uppercase text-slate-600 dark:text-sky-200">
+                  <th class="py-3 px-4">Rota ID</th><th class="py-3 px-4">Başlangıç</th><th class="py-3 px-4">Varış</th><th class="py-3 px-4">Koridor</th><th class="py-3 px-4">Mesafe</th><th class="py-3 px-4">Süre</th>
+                </tr>
+              </thead>
+              <tbody id="routesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. RAPOR & LOGLAR -->
+      <section id="view-reports" class="tab-view hidden space-y-5">
+        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 rounded-xl shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-navy-900/10 dark:border-sky-300/20 flex justify-between">
+            <h2 class="font-display text-base font-bold">📊 Sistem Raporları &amp; İşlem Logları</h2>
+            <span class="text-xs text-slate-500 dark:text-sky-200">Canlı denetim kayıtları</span>
+          </div>
+          <div id="logsContainer" class="divide-y divide-navy-900/10 dark:divide-sky-300/15 font-mono text-xs"></div>
+        </div>
+      </section>
+
+      <!-- 6. ANALİTİK & ANOMALİLER -->
+      <section id="view-analytics" class="tab-view hidden grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm space-y-4">
+          <h2 class="font-display text-base font-bold">📈 Hub Doluluk &amp; Kapasite Analitiği</h2>
+          <div id="hubAnalyticsContainer" class="space-y-4"></div>
+        </div>
+        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm space-y-4">
+          <h2 class="font-display text-base font-bold">⚠️ Tespit Edilen Sistem Anomalileri</h2>
+          <div id="anomaliesContainer" class="space-y-3"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    let state = { hubs: [], couriers: [], packages: [], routes: [], logs: [], anomalies: [] };
+
+    function generateLocalFallback() {
+      const hubs = [
+        { id: "HUB-IST", name: "İstanbul Ambarlı Liman & Dağıtım", city: "İstanbul", capacity: 650, current_load: 430, role: "Ana Deniz & Kara Aktarma" },
+        { id: "HUB-IZM", name: "İzmir Alsancak Deniz Hub", city: "İzmir", capacity: 480, current_load: 310, role: "Ege İhracat Terminali" },
+        { id: "HUB-ANK", name: "Ankara Anadolu Lojistik Üssü", city: "Ankara", capacity: 420, current_load: 255, role: "İç Anadolu Konsolidasyon" },
+        { id: "HUB-MRS", name: "Mersin Akdeniz Konteyner Hub", city: "Mersin", capacity: 550, current_load: 390, role: "Akdeniz Liman Hub" }
+      ];
+      const couriers = [
+        { id: "CUR-11", name: "Ahmet Yılmaz", vehicle: "Tır (40ft Konteyner)", capacity: 18000, status: "Görevde", hub_id: "HUB-IST" },
+        { id: "CUR-12", name: "Mehmet Demir", vehicle: "Kamyonet (Frigorifik)", capacity: 3200, status: "Müsait", hub_id: "HUB-IZM" },
+        { id: "CUR-13", name: "Ayşe Kaya", vehicle: "Panelvan Express", capacity: 1200, status: "Görevde", hub_id: "HUB-ANK" },
+        { id: "CUR-14", name: "Burak Öztürk", vehicle: "Ağır Nakliye Tırı", capacity: 22000, status: "Müsait", hub_id: "HUB-MRS" }
+      ];
+      const routes = [
+        { id: "RT-101", origin_hub: "HUB-IST", destination_hub: "HUB-ANK", distance_km: 450, estimated_hours: 5.8, corridor: "İstanbul – Ankara Koridoru" },
+        { id: "RT-102", origin_hub: "HUB-IST", destination_hub: "HUB-IZM", distance_km: 480, estimated_hours: 6.1, corridor: "İstanbul – İzmir Hattı" },
+        { id: "RT-103", origin_hub: "HUB-ANK", destination_hub: "HUB-MRS", distance_km: 490, estimated_hours: 6.4, corridor: "Ankara – Mersin Liman Hattı" },
+        { id: "RT-104", origin_hub: "HUB-IZM", destination_hub: "HUB-MRS", distance_km: 890, estimated_hours: 11.2, corridor: "Ege – Akdeniz Koridoru" }
+      ];
+      const packages = [
+        { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Tekstil & Hazır Giyim Paleti", weight: 145.5, origin_hub: "HUB-IST", destination_hub: "HUB-ANK", courier_id: "CUR-11", status: "Yolda" },
+        { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Medikal Soğuk Zincir Kolisi", weight: 42.0, origin_hub: "HUB-IZM", destination_hub: "HUB-IST", courier_id: "CUR-12", status: "Hazırlanıyor" },
+        { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Otomotiv Yedek Parça Sandığı", weight: 310.0, origin_hub: "HUB-ANK", destination_hub: "HUB-MRS", courier_id: "CUR-14", status: "Teslim Edildi" },
+        { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Endüstriyel Elektronik Yük", weight: 88.5, origin_hub: "HUB-MRS", destination_hub: "HUB-IZM", courier_id: "CUR-13", status: "Yolda" }
+      ];
+      const logs = [
+        { time: "07.12.2026 00:18", level: "INFO", message: "[Sistem] Örnek filo, hub ve sevkiyat verileri yüklendi." },
+        { time: "07.12.2026 00:12", level: "SUCCESS", message: "[Köprü Geçişi] RT-101 hattındaki tır geçişi onaylandı." },
+        { time: "07.12.2026 00:05", level: "WARNING", message: "[Kapasite] HUB-MRS rıhtım sahası %71 dolulukta." }
+      ];
+      const anomalies = [
+        { id: "ANM-204", type: "Hub Doluluk Uyarısı", entity: "HUB-MRS", description: "Mersin Liman Hub doluluk oranı %71 seviyesinde." },
+        { id: "ANM-318", type: "Köprü Trafik Sapması", entity: "RT-101", description: "Boğaz geçişinde ağır vasıta yoğunluğu (+20 dk)." },
+        { id: "ANM-412", type: "Deniz Dalga Optimizasyonu", entity: "HUB-IST", description: "Ambarlı çıkışlı gemilerde hız dengelendi." }
+      ];
+      return { hubs, couriers, packages, routes, logs, anomalies };
+    }
+
+    function showToast(msg, isError = false) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-xs font-semibold ${isError ? 'bg-red-600 text-white' : 'bg-navy-900 dark:bg-white text-white dark:text-navy-950'}`;
+      box.classList.remove('hidden');
+      setTimeout(() => box.classList.add('hidden'), 3000);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
+      document.getElementById('view-' + tab).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('border-navy-900', 'dark:border-white', 'text-navy-900', 'dark:text-white');
+        b.classList.add('border-transparent', 'text-slate-500', 'dark:text-sky-200/70');
+      });
+      const active = document.getElementById('tab-' + tab);
+      active.classList.remove('border-transparent', 'text-slate-500', 'dark:text-sky-200/70');
+      active.classList.add('border-navy-900', 'dark:border-white', 'text-navy-900', 'dark:text-white');
+    }
+
+    async function loadState(fresh = false) {
+      try {
+        const res = await fetch(fresh ? '/api/state?fresh=1' : '/api/state');
+        if (!res.ok) throw new Error("API yanıt vermedi");
+        const data = await res.json();
+        if (!data.hubs || data.hubs.length === 0) throw new Error("Boş veri");
+        state = data;
+      } catch (err) {
+        state = generateLocalFallback();
+      }
+      renderAll();
+      if (fresh) showToast("Yeni örnek senaryo yüklendi.");
+    }
+
+    function renderAll() {
+      document.getElementById('statPackages').textContent = state.packages.length;
+      document.getElementById('statHubs').textContent = state.hubs.length;
+      document.getElementById('statCouriers').textContent = state.couriers.length;
+      document.getElementById('statRoutes').textContent = state.routes.length;
+
+      const hubOptions = state.hubs.map(h => `<option value="${h.id}">${h.id} — ${h.city}</option>`).join('');
+      ['pkgOrigin', 'pkgDest', 'courierHub', 'routeOrigin', 'routeDest'].forEach(id => {
+        const el = document.getElementById(id);
+        const prev = el.value;
+        el.innerHTML = hubOptions;
+        if (prev && state.hubs.some(h => h.id === prev)) el.value = prev;
+      });
+      if (state.hubs.length > 1) {
+        if (document.getElementById('pkgOrigin').value === document.getElementById('pkgDest').value) document.getElementById('pkgDest').selectedIndex = 1;
+        if (document.getElementById('routeOrigin').value === document.getElementById('routeDest').value) document.getElementById('routeDest').selectedIndex = 1;
+      }
+      document.getElementById('pkgCourier').innerHTML = `<option value="">Araç Seçin (Opsiyonel)</option>` +
+        state.couriers.map(c => `<option value="${c.id}">${c.id} — ${c.name}</option>`).join('');
+
+      document.getElementById('packagesTableBody').innerHTML = state.packages.map(p => `
+        <tr class="border-b border-navy-900/10 dark:border-sky-300/15">
+          <td class="py-3 px-4 font-mono font-semibold">${p.id}</td>
+          <td class="py-3 px-4 font-medium">${p.description || 'Standart Kargo'}</td>
+          <td class="py-3 px-4">${p.weight} kg</td>
+          <td class="py-3 px-4 font-mono text-xs">${p.origin_hub} → ${p.destination_hub}</td>
+          <td class="py-3 px-4 font-mono text-xs">${p.courier_id}</td>
+          <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-500/15 dark:bg-white/15">${p.status}</span></td>
+          <td class="py-3 px-4 text-right">
+            <button onclick="cyclePkgStatus('${p.id}')" class="px-3 py-1 rounded-lg border border-navy-900/20 dark:border-white/30 text-xs font-semibold hover:bg-navy-900 hover:text-white dark:hover:bg-white dark:hover:text-navy-950 cursor-pointer">Durum İlerlet</button>
+          </td>
+        </tr>`).join('');
+
+      document.getElementById('hubsTableBody').innerHTML = state.hubs.map(h => `
+        <tr class="border-b border-navy-900/10 dark:border-sky-300/15">
+          <td class="py-3 px-4 font-mono font-semibold">${h.id}</td>
+          <td class="py-3 px-4 font-medium">${h.name}</td>
+          <td class="py-3 px-4">${h.city}</td>
+          <td class="py-3 px-4 text-xs">${h.role || 'Aktarma'}</td>
+          <td class="py-3 px-4 font-mono text-xs">${h.current_load} / ${h.capacity}</td>
+        </tr>`).join('');
+
+      document.getElementById('couriersTableBody').innerHTML = state.couriers.map(c => `
+        <tr class="border-b border-navy-900/10 dark:border-sky-300/15">
+          <td class="py-3 px-4 font-mono font-semibold">${c.id}</td>
+          <td class="py-3 px-4 font-medium">${c.name}</td>
+          <td class="py-3 px-4">${c.vehicle}</td>
+          <td class="py-3 px-4 font-mono text-xs">${c.capacity} kg</td>
+          <td class="py-3 px-4 font-mono text-xs">${c.hub_id}</td>
+          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-200 font-semibold">${c.status}</span></td>
+        </tr>`).join('');
+
+      document.getElementById('routesTableBody').innerHTML = state.routes.map(r => `
+        <tr class="border-b border-navy-900/10 dark:border-sky-300/15">
+          <td class="py-3 px-4 font-mono font-semibold">${r.id}</td>
+          <td class="py-3 px-4 font-mono text-xs">${r.origin_hub}</td>
+          <td class="py-3 px-4 font-mono text-xs">${r.destination_hub}</td>
+          <td class="py-3 px-4 text-xs">${r.corridor || 'Standart Hat'}</td>
+          <td class="py-3 px-4">${r.distance_km} km</td>
+          <td class="py-3 px-4">${r.estimated_hours} saat</td>
+        </tr>`).join('');
+
+      document.getElementById('logsContainer').innerHTML = state.logs.map(l => `
+        <div class="p-3.5 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-2.5">
+            <span class="px-2 py-0.5 rounded font-bold ${l.level === 'WARNING' ? 'bg-amber-500/20 text-amber-700 dark:text-amber-200' : 'bg-sky-500/15 dark:bg-white/15'}">${l.level}</span>
+            <span class="font-sans text-sm">${l.message}</span>
+          </div>
+          <span class="text-slate-400 whitespace-nowrap">${l.time}</span>
+        </div>`).join('');
+
+      document.getElementById('hubAnalyticsContainer').innerHTML = state.hubs.map(h => {
+        const pct = Math.min(100, Math.round((h.current_load / h.capacity) * 100));
+        return `<div><div class="flex justify-between text-xs font-semibold mb-1"><span>${h.id} — ${h.name}</span><span class="font-mono">%${pct}</span></div>
+          <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-navy-950 overflow-hidden"><div class="h-full bg-gradient-to-r from-sky-500 to-navy-900 dark:from-sky-300 dark:to-white rounded-full" style="width:${pct}%"></div></div></div>`;
+      }).join('');
+
+      document.getElementById('anomaliesContainer').innerHTML = state.anomalies.map(a => `
+        <div class="p-3.5 rounded-lg border border-amber-500/35 bg-amber-500/5">
+          <div class="flex justify-between text-xs font-bold text-amber-800 dark:text-amber-200"><span>${a.id} — ${a.type}</span><span class="font-mono">${a.entity}</span></div>
+          <p class="text-xs mt-1 opacity-85">${a.description}</p>
+        </div>`).join('');
+    }
+
+    async function cyclePkgStatus(id) {
+      const order = ["Hazırlanıyor", "Yolda", "Teslim Edildi"];
+      try {
+        const res = await fetch(`/api/packages/${id}/status`, { method: 'PATCH' });
+        if (res.ok) return loadState(false);
+      } catch (_) {}
+      const pkg = state.packages.find(p => p.id === id);
+      if (pkg) {
+        pkg.status = order[(order.indexOf(pkg.status) + 1) % order.length];
+        state.logs.unshift({ time: "Şimdi", level: "INFO", message: `[Durum] ${id} → ${pkg.status}` });
+        renderAll();
+      }
+      showToast(`${id} durumu güncellendi.`);
+    }
+
+    document.getElementById('packageForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        description: document.getElementById('pkgDesc').value,
+        weight: parseFloat(document.getElementById('pkgWeight').value),
+        origin_hub: document.getElementById('pkgOrigin').value,
+        destination_hub: document.getElementById('pkgDest').value,
+        courier_id: document.getElementById('pkgCourier').value || "Atanmadı"
+      };
+      if (payload.origin_hub === payload.destination_hub) return showToast("Çıkış ve varış hub aynı olamaz.", true);
+      try {
+        const res = await fetch('/api/packages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        if (res.ok) { e.target.reset(); showToast("Paket eklendi."); return loadState(false); }
+      } catch (_) {}
+      state.packages.unshift({ id: "PKG-" + Math.floor(3100 + Math.random() * 6000), ...payload, status: "Hazırlanıyor" });
+      state.logs.unshift({ time: "Şimdi", level: "SUCCESS", message: `[Paket] ${payload.description} eklendi.` });
+      e.target.reset(); renderAll(); showToast("Paket eklendi.");
+    });
+
+    document.getElementById('hubForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        id: document.getElementById('hubId').value.trim().toUpperCase(),
+        name: document.getElementById('hubName').value.trim(),
+        city: document.getElementById('hubCity').value.trim(),
+        capacity: parseInt(document.getElementById('hubCapacity').value),
+        role: document.getElementById('hubRole').value.trim() || "Aktarma Merkezi",
+        current_load: 0
+      };
+      try {
+        const res = await fetch('/api/hubs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        if (res.ok) { e.target.reset(); showToast(`${payload.id} eklendi.`); return loadState(false); }
+      } catch (_) {}
+      state.hubs.push(payload);
+      state.logs.unshift({ time: "Şimdi", level: "SUCCESS", message: `[Hub] ${payload.id} eklendi.` });
+      e.target.reset(); renderAll(); showToast(`${payload.id} eklendi.`);
+    });
+
+    document.getElementById('courierForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        id: document.getElementById('courierId').value.trim().toUpperCase(),
+        name: document.getElementById('courierName').value.trim(),
+        vehicle: document.getElementById('courierVehicle').value.trim(),
+        capacity: parseInt(document.getElementById('courierCapacity').value),
+        hub_id: document.getElementById('courierHub').value,
+        status: "Müsait"
+      };
+      try {
+        const res = await fetch('/api/couriers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        if (res.ok) { e.target.reset(); showToast(`${payload.id} eklendi.`); return loadState(false); }
+      } catch (_) {}
+      state.couriers.push(payload);
+      e.target.reset(); renderAll(); showToast(`${payload.id} eklendi.`);
+    });
+
+    document.getElementById('routeForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        origin_hub: document.getElementById('routeOrigin').value,
+        destination_hub: document.getElementById('routeDest').value,
+        distance_km: parseFloat(document.getElementById('routeDistance').value),
+        estimated_hours: parseFloat(document.getElementById('routeHours').value)
+      };
+      if (payload.origin_hub === payload.destination_hub) return showToast("Başlangıç ve varış aynı olamaz.", true);
+      try {
+        const res = await fetch('/api/routes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        if (res.ok) { e.target.reset(); showToast("Rota eklendi."); return loadState(false); }
+      } catch (_) {}
+      state.routes.push({ id: "RT-" + (101 + state.routes.length), ...payload, corridor: `${payload.origin_hub} – ${payload.destination_hub}` });
+      e.target.reset(); renderAll(); showToast("Rota eklendi.");
+    });
+
+    document.getElementById('themeToggle').addEventListener('click', () => document.documentElement.classList.toggle('dark'));
+
+    // --- BOĞAZ: GÜNEŞ/BULUT (SABAH) + AY/YILDIZ (GECE) + KIYILAR + KÖPRÜ + TIRLAR + GEMİLER ---
+    const canvas = document.getElementById('oceanCanvas');
+    const ctx = canvas.getContext('2d');
+    let width, height, ripples = [], seaMultiplier = 1.0;
+
+    const leftCoastOffsets = Array.from({ length: 9 }, () => (Math.random() - 0.45) * 48);
+    const rightCoastOffsets = Array.from({ length: 9 }, () => (Math.random() - 0.45) * 48);
+
+    // Sabah teması için süzülen bulutlar
+    const clouds = [
+      { x: 0.08, y: 0.14, scale: 1.05, speed: 0.000018 },
+      { x: 0.22, y: 0.24, scale: 0.85, speed: 0.000012 },
+      { x: 0.52, y: 0.12, scale: 1.15, speed: 0.000015 },
+      { x: 0.78, y: 0.22, scale: 0.95, speed: 0.000020 },
+      { x: 0.92, y: 0.30, scale: 0.78, speed: 0.000014 }
+    ];
+
+    // Gece teması için parıldayan yıldızlar
+    const stars = Array.from({ length: 80 }, () => ({
+      x: Math.random(),
+      y: Math.random() * 0.46,
+      r: 0.7 + Math.random() * 1.4,
+      speed: 0.0015 + Math.random() * 0.0025,
+      phase: Math.random() * Math.PI * 2
+    }));
+
+    document.getElementById('seaStateSelect').addEventListener('change', (e) => {
+      seaMultiplier = e.target.value === 'calm' ? 0.45 : e.target.value === 'moderate' ? 1.0 : 1.75;
+    });
+    canvas.addEventListener('click', (e) => ripples.push({ x: e.clientX, y: e.clientY, radius: 5, alpha: 0.5 }));
+    function resizeCanvas() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+    window.addEventListener('resize', resizeCanvas);
+
+    const waveLayers = [
+      { baseLine: 0.56, amp: 13, freq: 0.0050, speed: 0.0010, steepness: 0.55, phase: 0.0, cTop: 'rgba(125,211,252,0.25)', cBot: 'rgba(2,132,199,0.32)' },
+      { baseLine: 0.65, amp: 17, freq: 0.0040, speed: 0.0013, steepness: 0.60, phase: 1.5, cTop: 'rgba(14,165,233,0.30)', cBot: 'rgba(3,105,161,0.40)' },
+      { baseLine: 0.74, amp: 21, freq: 0.0032, speed: 0.0016, steepness: 0.65, phase: 2.8, cTop: 'rgba(3,105,161,0.38)', cBot: 'rgba(16,36,62,0.54)' },
+      { baseLine: 0.83, amp: 25, freq: 0.0025, speed: 0.0019, steepness: 0.70, phase: 4.2, cTop: 'rgba(16,36,62,0.50)', cBot: 'rgba(11,25,44,0.72)' }
+    ];
+
+    const ships = [
+      { x: 320, speed: 0.34, dir: 1, layerIdx: 0, scale: 0.78 },
+      { x: 740, speed: 0.26, dir: -1, layerIdx: 1, scale: 0.92 },
+      { x: 520, speed: 0.31, dir: 1, layerIdx: 2, scale: 1.05 },
+      { x: 880, speed: 0.24, dir: -1, layerIdx: 2, scale: 1.10 }
+    ];
+
+    const trucks = [
+      { x: 40, speed: 0.95, dir: 1, laneOffset: -2.2, trailer: '#0284C7' },
+      { x: 420, speed: 0.82, dir: 1, laneOffset: -2.2, trailer: '#0369A1' },
+      { x: 820, speed: 0.90, dir: 1, laneOffset: -2.2, trailer: '#38BDF8' },
+      { x: 210, speed: 0.88, dir: -1, laneOffset: 0.2, trailer: '#0B192C' },
+      { x: 670, speed: 0.79, dir: -1, laneOffset: 0.2, trailer: '#0284C7' },
+      { x: 1080, speed: 0.92, dir: -1, laneOffset: 0.2, trailer: '#1E3A5F' }
+    ];
+
+    // Gökyüzü: Sabah (Güneş + Bulutlar), Gece (Hilal Ay + Yıldızlar)
+    function drawSky(ts, isDark) {
+      ctx.save();
+      if (!isDark) {
+        // Hafif sabah gökyüzü ferahlığı
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, height * 0.50);
+        skyGrad.addColorStop(0, 'rgba(224, 242, 254, 0.38)');
+        skyGrad.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, width, height * 0.50);
+
+        // Güneş (Sağ üst açık alanda net görünür)
+        const sunX = width * 0.89;
+        const sunY = height * 0.17;
+        const sunGlow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 72);
+        sunGlow.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
+        sunGlow.addColorStop(0.45, 'rgba(251, 191, 36, 0.22)');
+        sunGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = sunGlow;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 72, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.92)';
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 22, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Süzülen Bulutlar
+        clouds.forEach(c => {
+          c.x += c.speed * 16;
+          if (c.x > 1.12) c.x = -0.12;
+          const cx = c.x * width;
+          const cy = c.y * height;
+          const s = c.scale;
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(s, s);
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.42)';
+          ctx.beginPath();
+          ctx.arc(-22, 4, 16, 0, Math.PI * 2);
+          ctx.arc(-4, -5, 22, 0, Math.PI * 2);
+          ctx.arc(18, 2, 18, 0, Math.PI * 2);
+          ctx.arc(32, 7, 13, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.beginPath();
+          ctx.arc(-20, 2, 14, 0, Math.PI * 2);
+          ctx.arc(-3, -7, 20, 0, Math.PI * 2);
+          ctx.arc(17, 0, 16, 0, Math.PI * 2);
+          ctx.arc(30, 5, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+      } else {
+        // Parıldayan Yıldızlar
+        stars.forEach(st => {
+          const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(ts * st.speed + st.phase));
+          ctx.fillStyle = `rgba(224, 242, 254, ${twinkle})`;
+          ctx.beginPath();
+          ctx.arc(st.x * width, st.y * height, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Hilal Ay ve Ay Işığı Halesi
+        const moonX = width * 0.89;
+        const moonY = height * 0.17;
+        const moonGlow = ctx.createRadialGradient(moonX, moonY, 10, moonX, moonY, 68);
+        moonGlow.addColorStop(0, 'rgba(224, 242, 254, 0.32)');
+        moonGlow.addColorStop(0.5, 'rgba(125, 211, 252, 0.12)');
+        moonGlow.addColorStop(1, 'rgba(125, 211, 252, 0)');
+        ctx.fillStyle = moonGlow;
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 68, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hilal şekli
+        ctx.fillStyle = '#F8FAFC';
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#060E1A';
+        ctx.beginPath();
+        ctx.arc(moonX + 8, moonY - 5, 17, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function getWaveY(layer, x, ts) {
+      const amp = layer.amp * seaMultiplier;
+      const t = ts * layer.speed + layer.phase;
+      const th = x * layer.freq + t;
+      return height * layer.baseLine - amp * Math.cos(th) - (amp * 0.2) * Math.cos(th * 2 - t * 0.7);
+    }
+
+    function getBridgeDeckY(x) {
+      const norm = (x / Math.max(width, 1)) - 0.5;
+      return height * 0.49 - (1 - norm * norm * 4) * 16;
+    }
+
+    function drawTree(tx, ty, scale, isDark) {
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = isDark ? 'rgba(15,23,42,0.85)' : 'rgba(62,39,35,0.55)';
+      ctx.fillRect(-1.5, -5, 3, 5);
+      ctx.fillStyle = isDark ? 'rgba(6,78,59,0.75)' : 'rgba(20,83,45,0.55)';
+      ctx.beginPath(); ctx.moveTo(0, -23); ctx.lineTo(-8, -9); ctx.lineTo(8, -9); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = isDark ? 'rgba(4,120,87,0.65)' : 'rgba(22,101,52,0.48)';
+      ctx.beginPath(); ctx.moveTo(0, -17); ctx.lineTo(-10, -4); ctx.lineTo(10, -4); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawFullShores(isDark) {
+      const topY = height * 0.46;
+      const leftBaseX = width * 0.23;
+      const rightBaseX = width * 0.77;
+      const steps = leftCoastOffsets.length;
+
+      ctx.save();
+
+      const lGrad = ctx.createLinearGradient(0, topY, 0, height);
+      if (isDark) {
+        lGrad.addColorStop(0, 'rgba(6, 78, 59, 0.52)');
+        lGrad.addColorStop(0.5, 'rgba(10, 42, 46, 0.78)');
+        lGrad.addColorStop(1, 'rgba(6, 18, 28, 0.94)');
+      } else {
+        lGrad.addColorStop(0, 'rgba(22, 101, 52, 0.34)');
+        lGrad.addColorStop(0.5, 'rgba(20, 83, 45, 0.42)');
+        lGrad.addColorStop(1, 'rgba(15, 52, 38, 0.56)');
+      }
+      ctx.fillStyle = lGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, height);
+      ctx.lineTo(0, topY - 22);
+      ctx.quadraticCurveTo(leftBaseX * 0.5, topY - 32, leftBaseX * 0.92, topY + 6);
+      for (let i = 0; i < steps; i++) {
+        const py = topY + 18 + ((height - topY) * (i + 1)) / steps;
+        const px = leftBaseX - i * 10 + leftCoastOffsets[i];
+        ctx.lineTo(Math.max(40, px), py);
+      }
+      ctx.lineTo(0, height);
+      ctx.closePath();
+      ctx.fill();
+
+      const rGrad = ctx.createLinearGradient(0, topY, 0, height);
+      if (isDark) {
+        rGrad.addColorStop(0, 'rgba(6, 78, 59, 0.52)');
+        rGrad.addColorStop(0.5, 'rgba(10, 42, 46, 0.78)');
+        rGrad.addColorStop(1, 'rgba(6, 18, 28, 0.94)');
+      } else {
+        rGrad.addColorStop(0, 'rgba(22, 101, 52, 0.34)');
+        rGrad.addColorStop(0.5, 'rgba(20, 83, 45, 0.42)');
+        rGrad.addColorStop(1, 'rgba(15, 52, 38, 0.56)');
+      }
+      ctx.fillStyle = rGrad;
+      ctx.beginPath();
+      ctx.moveTo(width, height);
+      ctx.lineTo(width, topY - 24);
+      ctx.quadraticCurveTo(rightBaseX + (width - rightBaseX) * 0.5, topY - 34, rightBaseX + (width - rightBaseX) * 0.08, topY + 6);
+      for (let i = 0; i < steps; i++) {
+        const py = topY + 18 + ((height - topY) * (i + 1)) / steps;
+        const px = rightBaseX + i * 10 + rightCoastOffsets[i];
+        ctx.lineTo(Math.min(width - 40, px), py);
+      }
+      ctx.lineTo(width, height);
+      ctx.closePath();
+      ctx.fill();
+
+      [0.03, 0.07, 0.11, 0.15, 0.19].forEach((r, i) => drawTree(width * r, topY - 14 + i * 3, 0.9 + (i % 2) * 0.15, isDark));
+      [0.81, 0.85, 0.89, 0.93, 0.97].forEach((r, i) => drawTree(width * r, topY - 2 - i * 3, 0.9 + (i % 2) * 0.15, isDark));
+      [0.04, 0.09, 0.13].forEach((r, i) => drawTree(width * r, height * 0.68 + i * 45, 0.8, isDark));
+      [0.87, 0.92, 0.96].forEach((r, i) => drawTree(width * r, height * 0.70 + i * 40, 0.8, isDark));
+
+      ctx.restore();
+    }
+
+    function drawBridge(isDark) {
+      const t1 = width * 0.24, t2 = width * 0.76, d1 = getBridgeDeckY(t1), top = d1 - 90;
+      ctx.save();
+      const steel = isDark ? 'rgba(224,242,254,0.34)' : 'rgba(11,25,44,0.32)';
+      ctx.strokeStyle = steel; ctx.fillStyle = steel;
+      [t1, t2].forEach(tx => {
+        ctx.fillRect(tx - 4.5, top, 9, height * 0.56 - top);
+        ctx.fillRect(tx - 10, top + 22, 20, 3.5);
+        ctx.fillRect(tx - 10, top + 52, 20, 3.5);
+      });
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, getBridgeDeckY(0) - 8);
+      ctx.quadraticCurveTo(t1 * 0.5, getBridgeDeckY(t1 * 0.5) - 4, t1, top + 4);
+      ctx.quadraticCurveTo(width * 0.5, d1 - 10, t2, top + 4);
+      ctx.quadraticCurveTo(t2 + (width - t2) * 0.5, getBridgeDeckY(t2) - 4, width, getBridgeDeckY(width) - 8);
+      ctx.stroke();
+
+      ctx.lineWidth = 4.2;
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.45)' : 'rgba(11,25,44,0.45)';
+      ctx.beginPath();
+      for (let x = 0; x <= width; x += 12) { const y = getBridgeDeckY(x); x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawTruck(tr, isDark) {
+      const y = getBridgeDeckY(tr.x) + tr.laneOffset;
+      const angle = Math.atan2(getBridgeDeckY(tr.x + 10) + tr.laneOffset - y, 10);
+      ctx.save();
+      ctx.translate(tr.x, y); ctx.rotate(angle);
+      if (tr.dir === -1) ctx.scale(-1, 1);
+      ctx.fillStyle = isDark ? '#E2E8F0' : '#0B192C';
+      [-20, -14, 3].forEach(wx => { ctx.beginPath(); ctx.arc(wx, -2, 2.1, 0, Math.PI * 2); ctx.fill(); });
+      ctx.fillStyle = isDark ? '#38BDF8' : tr.trailer;
+      ctx.fillRect(-25, -11.5, 22, 8);
+      ctx.fillStyle = isDark ? '#FFFFFF' : '#0B192C';
+      ctx.fillRect(-2, -9.5, 8, 6.5);
+      ctx.restore();
+    }
+
+    function drawShip(ship, ts, isDark) {
+      const layer = waveLayers[ship.layerIdx];
+      const y = getWaveY(layer, ship.x, ts);
+      const rawAngle = Math.atan2(getWaveY(layer, ship.x + 28, ts) - getWaveY(layer, ship.x - 28, ts), 56) * 0.45;
+      const safePitch = Math.max(-0.12, Math.min(0.12, rawAngle));
+      ctx.save();
+      ctx.translate(ship.x, y + 4); ctx.rotate(safePitch);
+      ctx.scale(ship.dir === -1 ? -ship.scale : ship.scale, ship.scale);
+      ctx.beginPath(); ctx.moveTo(-36, -6); ctx.lineTo(38, -6); ctx.lineTo(30, 6); ctx.lineTo(-30, 6); ctx.closePath();
+      ctx.fillStyle = isDark ? '#E0F2FE' : '#0B192C'; ctx.fill();
+      ctx.fillStyle = isDark ? '#38BDF8' : '#F8FAFC'; ctx.fillRect(-25, -15, 9, 9);
+      const cols = ['#0284C7', '#0369A1', '#38BDF8', '#1E3A5F'];
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { ctx.fillStyle = cols[(r + c) % 4]; ctx.fillRect(-13 + c * 9.5, -10.5 - r * 4.5, 8.5, 4); }
+      ctx.restore();
+    }
+
+    function drawOcean(ts) {
+      ctx.clearRect(0, 0, width, height);
+      const isDark = document.documentElement.classList.contains('dark');
+
+      // 0. Gökyüzü (Sabah: Güneş + Bulutlar, Gece: Hilal Ay + Yıldızlar)
+      drawSky(ts, isDark);
+
+      // 1. Boğaz Suları ve Gemiler
+      waveLayers.forEach((layer, idx) => {
+        ships.filter(s => s.layerIdx === idx).forEach(ship => {
+          ship.x += ship.speed * ship.dir;
+          if (ship.dir === 1 && ship.x > width * 0.78) ship.x = width * 0.22;
+          if (ship.dir === -1 && ship.x < width * 0.22) ship.x = width * 0.78;
+          drawShip(ship, ts, isDark);
+        });
+        const amp = layer.amp * seaMultiplier, yBase = height * layer.baseLine, t = ts * layer.speed + layer.phase;
+        const grad = ctx.createLinearGradient(0, yBase - amp, 0, height);
+        grad.addColorStop(0, isDark ? 'rgba(56,189,248,0.24)' : layer.cTop);
+        grad.addColorStop(1, isDark ? 'rgba(6,14,26,0.92)' : layer.cBot);
+        ctx.beginPath(); ctx.moveTo(0, height);
+        for (let x = -40; x <= width + 40; x += 12) {
+          const th = x * layer.freq + t;
+          ctx.lineTo(x - layer.steepness * amp * Math.sin(th), yBase - amp * Math.cos(th) - (amp * 0.2) * Math.cos(th * 2 - t * 0.7));
+        }
+        ctx.lineTo(width, height); ctx.closePath();
+        ctx.fillStyle = grad; ctx.fill();
+      });
+
+      // 2. Sayfanın En Altına Kadar Uzanan Rastgele Çıkıntılı İki Yaka
+      drawFullShores(isDark);
+
+      // 3. Köprü ve Üzerinde İlerleyen Tırlar
+      drawBridge(isDark);
+      trucks.forEach(tr => {
+        tr.x += tr.speed * tr.dir;
+        if (tr.dir === 1 && tr.x > width + 45) tr.x = -45;
+        if (tr.dir === -1 && tr.x < -45) tr.x = width + 45;
+        drawTruck(tr, isDark);
+      });
+
+      requestAnimationFrame(drawOcean);
+    }
+
+    window.onload = function () {
+      resizeCanvas();
+      loadState(true);
+      requestAnimationFrame(drawOcean);
+    };
+  </script>
+</body>
+</html>
