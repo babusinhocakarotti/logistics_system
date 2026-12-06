@@ -1,5 +1,5 @@
-from typing import List, Tuple, TYPE_CHECKING
-from .package import Package
+from typing import List, Tuple, Dict, Any, TYPE_CHECKING
+from .package import BasePackage
 
 if TYPE_CHECKING:
     from .route import Route
@@ -23,7 +23,7 @@ class Hub:
         self._hub_id = hub_id.strip()
         self._name = name.strip()
         self._coordinates = (float(coordinates[0]), float(coordinates[1]))
-        self._inventory: List[Package] = []
+        self._inventory: List[BasePackage] = []
         self._connected_routes: List["Route"] = []
 
     @property
@@ -39,24 +39,31 @@ class Hub:
         return self._coordinates
 
     @property
-    def inventory(self) -> Tuple[Package, ...]:
+    def inventory(self) -> Tuple[BasePackage, ...]:
         return tuple(self._inventory)
 
     @property
     def connected_routes(self) -> Tuple["Route", ...]:
         return tuple(self._connected_routes)
 
-    def add_package(self, package: Package) -> None:
-        if not isinstance(package, Package):
-            raise TypeError("Yalnızca Package nesnesi eklenebilir.")
+    def add_package(self, package: BasePackage) -> None:
+        if not isinstance(package, BasePackage):
+            raise TypeError("Yalnızca BasePackage nesnesi eklenebilir.")
         self._inventory.append(package)
 
-    def remove_package(self, package: Package) -> None:
+    def remove_package(self, package: BasePackage) -> None:
         if package in self._inventory:
             self._inventory.remove(package)
 
     def add_connected_route(self, route: "Route") -> None:
         self._connected_routes.append(route)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "hub_id": self._hub_id,
+            "name": self._name,
+            "coordinates": list(self._coordinates),
+        }
 
     def __repr__(self) -> str:
         return f"<Hub {self._hub_id}: {self._name}>"
