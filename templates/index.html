@@ -23,22 +23,40 @@
       border-color: rgba(125, 211, 252, 0.22) !important;
       color: #f8fafc !important;
     }
-    html.dark header h1,
-    html.dark header .tab-btn.border-navy-900 {
+    html.dark header h1 {
       color: #ffffff !important;
     }
-    html.dark header p,
-    html.dark header .tab-btn:not(.border-navy-900) {
+    html.dark header p {
       color: rgba(186, 230, 253, 0.78) !important;
     }
     html.dark header button#themeToggle {
       background-color: #ffffff !important;
       color: #060e1a !important;
     }
-    html.dark header button:not(#themeToggle) {
+    html.dark header button:not(#themeToggle):not(.tab-btn) {
       background-color: #10243e !important;
       color: #e0f2fe !important;
       border-color: rgba(125, 211, 252, 0.3) !important;
+    }
+    html.dark header nav button.tab-btn {
+      background-color: transparent !important;
+      border-top: none !important;
+      border-left: none !important;
+      border-right: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+    html.dark header nav button.tab-btn.border-navy-900,
+    html.dark header nav button.tab-btn.dark\:border-white {
+      color: #ffffff !important;
+      border-bottom: 2px solid #ffffff !important;
+    }
+    html.dark header nav button.tab-btn:not(.border-navy-900):not(.dark\:border-white) {
+      color: rgba(186, 230, 253, 0.72) !important;
+      border-bottom: 2px solid transparent !important;
+    }
+    html.dark header nav button.tab-btn:hover {
+      color: #ffffff !important;
     }
     html.dark header select {
       background-color: #10243e !important;
