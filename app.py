@@ -188,6 +188,20 @@ def create_hub():
     })
     return jsonify(new_hub), 201
 
+@app.route("/api/hubs/<hub_id>", methods=["DELETE"])
+def delete_hub(hub_id):
+    before = len(current_state["hubs"])
+    current_state["hubs"] = [h for h in current_state["hubs"] if h["id"] != hub_id]
+    manual_hubs[:] = [h for h in manual_hubs if h["id"] != hub_id]
+    if len(current_state["hubs"]) == before:
+        return jsonify({"error": "Hub bulunamadı"}), 404
+    current_state["logs"].insert(0, {
+        "time": datetime.now().strftime("%d.%m.%Y %H:%M"),
+        "level": "WARNING",
+        "message": f"[Hub Silindi] {hub_id} merkezi sistemden kaldırıldı."
+    })
+    return jsonify({"deleted": hub_id})
+
 @app.route("/api/couriers", methods=["POST"])
 def create_courier():
     data = request.get_json(force=True)
@@ -214,6 +228,20 @@ def create_courier():
         "message": f"[Kurye Eklendi] {new_courier['id']} - {new_courier['name']} ({new_courier['vehicle']})"
     })
     return jsonify(new_courier), 201
+
+@app.route("/api/couriers/<courier_id>", methods=["DELETE"])
+def delete_courier(courier_id):
+    before = len(current_state["couriers"])
+    current_state["couriers"] = [c for c in current_state["couriers"] if c["id"] != courier_id]
+    manual_couriers[:] = [c for c in manual_couriers if c["id"] != courier_id]
+    if len(current_state["couriers"]) == before:
+        return jsonify({"error": "Kurye/Araç bulunamadı"}), 404
+    current_state["logs"].insert(0, {
+        "time": datetime.now().strftime("%d.%m.%Y %H:%M"),
+        "level": "WARNING",
+        "message": f"[Araç/Kurye Silindi] {courier_id} kaydı kaldırıldı."
+    })
+    return jsonify({"deleted": courier_id})
 
 @app.route("/api/packages", methods=["POST"])
 def create_package():
@@ -256,6 +284,20 @@ def update_package_status(pkg_id):
             return jsonify(pkg)
     return jsonify({"error": "Paket bulunamadı"}), 404
 
+@app.route("/api/packages/<pkg_id>", methods=["DELETE"])
+def delete_package(pkg_id):
+    before = len(current_state["packages"])
+    current_state["packages"] = [p for p in current_state["packages"] if p["id"] != pkg_id]
+    manual_packages[:] = [p for p in manual_packages if p["id"] != pkg_id]
+    if len(current_state["packages"]) == before:
+        return jsonify({"error": "Paket bulunamadı"}), 404
+    current_state["logs"].insert(0, {
+        "time": datetime.now().strftime("%d.%m.%Y %H:%M"),
+        "level": "WARNING",
+        "message": f"[Paket Silindi] {pkg_id} sistemden kaldırıldı."
+    })
+    return jsonify({"deleted": pkg_id})
+
 @app.route("/api/routes", methods=["POST"])
 def create_route():
     data = request.get_json(force=True)
@@ -280,6 +322,20 @@ def create_route():
         "message": f"[Rota Tanımlandı] {new_route['id']} ({origin} → {dest}, {new_route['distance_km']} km)"
     })
     return jsonify(new_route), 201
+
+@app.route("/api/routes/<route_id>", methods=["DELETE"])
+def delete_route(route_id):
+    before = len(current_state["routes"])
+    current_state["routes"] = [r for r in current_state["routes"] if r["id"] != route_id]
+    manual_routes[:] = [r for r in manual_routes if r["id"] != route_id]
+    if len(current_state["routes"]) == before:
+        return jsonify({"error": "Rota bulunamadı"}), 404
+    current_state["logs"].insert(0, {
+        "time": datetime.now().strftime("%d.%m.%Y %H:%M"),
+        "level": "WARNING",
+        "message": f"[Rota Silindi] {route_id} güzergahı kaldırıldı."
+    })
+    return jsonify({"deleted": route_id})
 
 def open_browser():
     webbrowser.open_new("http://127.0.0.1:5000")
