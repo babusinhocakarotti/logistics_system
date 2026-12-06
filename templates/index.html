@@ -562,13 +562,23 @@
       localStorage.setItem('ls_theme', isDark ? 'dark' : 'light');
     });
 
-    // --- BOĞAZ: GÜNEŞ/BULUT (SABAH) + AY/YILDIZ (GECE) + KIYILAR + KÖPRÜ + TIRLAR + GEMİLER ---
+    // --- BOĞAZ: GÜNEŞ/BULUT/KUŞLAR (SABAH) + AY/YILDIZ/KUŞLAR (GECE) + KIYILAR/BİNALAR + UZUN DİREKLİ KÖPRÜ + TIRLAR + GEMİLER + BALIK POPÜLASYONU ---
     const canvas = document.getElementById('oceanCanvas');
     const ctx = canvas.getContext('2d');
     let width, height, ripples = [], seaMultiplier = 1.0;
 
     const leftCoastOffsets = Array.from({ length: 9 }, () => (Math.random() - 0.45) * 48);
     const rightCoastOffsets = Array.from({ length: 9 }, () => (Math.random() - 0.45) * 48);
+
+    // Dengeli sayıda, irili ufaklı kıyı binaları (sol 3, sağ 3)
+    const shoreBuildings = [
+      { side: 'left', xRatio: 0.045, yRatio: 0.445, w: 22, h: 34, floors: 3 },
+      { side: 'left', xRatio: 0.115, yRatio: 0.448, w: 16, h: 22, floors: 2 },
+      { side: 'left', xRatio: 0.175, yRatio: 0.451, w: 26, h: 42, floors: 4 },
+      { side: 'right', xRatio: 0.805, yRatio: 0.451, w: 24, h: 38, floors: 3 },
+      { side: 'right', xRatio: 0.865, yRatio: 0.447, w: 17, h: 24, floors: 2 },
+      { side: 'right', xRatio: 0.930, yRatio: 0.444, w: 28, h: 46, floors: 4 }
+    ];
 
     // Sabah teması için süzülen bulutlar
     const clouds = [
@@ -587,6 +597,30 @@
       speed: 0.0015 + Math.random() * 0.0025,
       phase: Math.random() * Math.PI * 2
     }));
+
+    // Havada süzülen irili ufaklı kuşlar
+    const birds = [
+      { x: 0.14, y: 0.16, speed: 0.00011, dir: 1, scale: 0.65, phase: 0.2 },
+      { x: 0.19, y: 0.19, speed: 0.00010, dir: 1, scale: 0.52, phase: 1.1 },
+      { x: 0.34, y: 0.11, speed: 0.00013, dir: 1, scale: 0.95, phase: 2.0 },
+      { x: 0.46, y: 0.21, speed: 0.00009, dir: -1, scale: 0.75, phase: 2.8 },
+      { x: 0.62, y: 0.14, speed: 0.00012, dir: -1, scale: 1.05, phase: 3.7 },
+      { x: 0.68, y: 0.17, speed: 0.00011, dir: -1, scale: 0.58, phase: 4.5 },
+      { x: 0.83, y: 0.26, speed: 0.00009, dir: 1, scale: 0.82, phase: 5.3 }
+    ];
+
+    // Denizde yüzen irili ufaklı balık popülasyonu (Boğaz kanalı içinde)
+    const fishes = [
+      { x: 410, yRatio: 0.59, speed: 0.46, dir: 1, scale: 0.58, phase: 0.2, colorLight: '#0284C7', colorDark: '#38BDF8' },
+      { x: 465, yRatio: 0.60, speed: 0.44, dir: 1, scale: 0.46, phase: 0.9, colorLight: '#0369A1', colorDark: '#7DD3FC' },
+      { x: 690, yRatio: 0.64, speed: 0.38, dir: -1, scale: 1.18, phase: 1.6, colorLight: '#1E3A5F', colorDark: '#BAE6FD' },
+      { x: 540, yRatio: 0.68, speed: 0.52, dir: 1, scale: 0.62, phase: 2.3, colorLight: '#0284C7', colorDark: '#38BDF8' },
+      { x: 585, yRatio: 0.69, speed: 0.50, dir: 1, scale: 0.44, phase: 2.9, colorLight: '#0F4C81', colorDark: '#7DD3FC' },
+      { x: 760, yRatio: 0.75, speed: 0.34, dir: -1, scale: 1.28, phase: 3.5, colorLight: '#0B192C', colorDark: '#E0F2FE' },
+      { x: 480, yRatio: 0.79, speed: 0.43, dir: 1, scale: 0.72, phase: 4.2, colorLight: '#0369A1', colorDark: '#38BDF8' },
+      { x: 650, yRatio: 0.84, speed: 0.36, dir: -1, scale: 0.52, phase: 4.9, colorLight: '#0284C7', colorDark: '#7DD3FC' },
+      { x: 720, yRatio: 0.88, speed: 0.29, dir: -1, scale: 1.12, phase: 5.6, colorLight: '#1E3A5F', colorDark: '#BAE6FD' }
+    ];
 
     document.getElementById('seaStateSelect').addEventListener('change', (e) => {
       seaMultiplier = e.target.value === 'calm' ? 0.45 : e.target.value === 'moderate' ? 1.0 : 1.75;
@@ -703,6 +737,135 @@
       ctx.restore();
     }
 
+    // Havada süzülen kuşlar
+    function drawBirds(ts, isDark) {
+      ctx.save();
+      ctx.strokeStyle = isDark ? 'rgba(224, 242, 254, 0.72)' : 'rgba(15, 23, 42, 0.62)';
+      ctx.lineCap = 'round';
+
+      birds.forEach(b => {
+        b.x += b.speed * b.dir * 16;
+        if (b.dir === 1 && b.x > 1.06) b.x = -0.06;
+        if (b.dir === -1 && b.x < -0.06) b.x = 1.06;
+
+        const bx = b.x * width;
+        const by = b.y * height + Math.sin(ts * 0.002 + b.phase) * 5;
+        const flap = Math.sin(ts * 0.011 + b.phase) * 5.5;
+
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.scale(b.scale, b.scale);
+        ctx.lineWidth = 1.8;
+
+        ctx.beginPath();
+        ctx.moveTo(-9, flap * 0.5);
+        ctx.quadraticCurveTo(-4.5, -5 - flap, 0, 0);
+        ctx.quadraticCurveTo(4.5, -5 - flap, 9, flap * 0.5);
+        ctx.stroke();
+
+        ctx.restore();
+      });
+      ctx.restore();
+    }
+
+    // Denizde yüzen irili ufaklı balıklar
+    function drawFish(fish, ts, isDark) {
+      const minX = width * 0.25;
+      const maxX = width * 0.75;
+      if (maxX <= minX) return;
+
+      fish.x += fish.speed * fish.dir;
+      if (fish.dir === 1 && fish.x > maxX) fish.x = minX;
+      if (fish.dir === -1 && fish.x < maxX) fish.x = maxX;
+
+      const waveOffset = Math.sin(ts * 0.0024 + fish.phase) * (4.2 * seaMultiplier);
+      const fy = height * fish.yRatio + waveOffset;
+      const swimTilt = Math.cos(ts * 0.0024 + fish.phase) * 0.08;
+      const tailSwing = Math.sin(ts * 0.013 + fish.phase) * 0.4;
+      const bodyColor = isDark ? fish.colorDark : fish.colorLight;
+
+      ctx.save();
+      ctx.translate(fish.x, fy);
+      ctx.rotate(swimTilt);
+      ctx.scale(fish.dir === -1 ? -fish.scale : fish.scale, fish.scale);
+
+      // Kuyruk
+      ctx.save();
+      ctx.translate(-12, 0);
+      ctx.rotate(tailSwing);
+      ctx.fillStyle = bodyColor;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-9, -6);
+      ctx.lineTo(-7, 0);
+      ctx.lineTo(-9, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Gövde
+      ctx.fillStyle = bodyColor;
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.quadraticCurveTo(3, -7.5, -12, 0);
+      ctx.quadraticCurveTo(3, 7.5, 14, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sırt yüzgeci
+      ctx.beginPath();
+      ctx.moveTo(2, -4.5);
+      ctx.lineTo(-3, -9);
+      ctx.lineTo(-6, -3.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Göz
+      ctx.fillStyle = isDark ? '#060E1A' : '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(8.5, -1.5, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // Kıyılardaki dengeli, irili ufaklı binalar
+    function drawShoreBuildings(isDark) {
+      ctx.save();
+      shoreBuildings.forEach(b => {
+        const bx = b.xRatio * width;
+        const by = b.yRatio * height;
+        const x0 = bx - b.w / 2;
+        const y0 = by - b.h;
+
+        ctx.fillStyle = isDark ? 'rgba(15, 34, 58, 0.88)' : 'rgba(241, 245, 249, 0.82)';
+        ctx.strokeStyle = isDark ? 'rgba(125, 211, 252, 0.28)' : 'rgba(15, 23, 42, 0.28)';
+        ctx.lineWidth = 1.2;
+
+        ctx.beginPath();
+        ctx.rect(x0, y0, b.w, b.h);
+        ctx.fill();
+        ctx.stroke();
+
+        // Küçük pencereler
+        const winFill = isDark ? 'rgba(253, 224, 71, 0.55)' : 'rgba(15, 23, 42, 0.35)';
+        ctx.fillStyle = winFill;
+        const cols = 2;
+        const rows = b.floors;
+        const padX = 4;
+        const padY = 5;
+        const cellW = (b.w - padX * 2) / cols;
+        const cellH = (b.h - padY * 2) / rows;
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            ctx.fillRect(x0 + padX + c * cellW + 1, y0 + padY + r * cellH + 1, Math.max(2, cellW - 3), Math.max(2, cellH - 3));
+          }
+        }
+      });
+      ctx.restore();
+    }
+
     function getWaveY(layer, x, ts) {
       const amp = layer.amp * seaMultiplier;
       const t = ts * layer.speed + layer.phase;
@@ -784,23 +947,27 @@
       ctx.closePath();
       ctx.fill();
 
-      [0.03, 0.07, 0.11, 0.15, 0.19].forEach((r, i) => drawTree(width * r, topY - 14 + i * 3, 0.9 + (i % 2) * 0.15, isDark));
-      [0.81, 0.85, 0.89, 0.93, 0.97].forEach((r, i) => drawTree(width * r, topY - 2 - i * 3, 0.9 + (i % 2) * 0.15, isDark));
+      // Kıyı binaları ve ağaçlar
+      drawShoreBuildings(isDark);
+      [0.03, 0.08, 0.14, 0.19].forEach((r, i) => drawTree(width * r, topY - 12 + i * 3, 0.9 + (i % 2) * 0.15, isDark));
+      [0.83, 0.89, 0.95].forEach((r, i) => drawTree(width * r, topY - 4 - i * 3, 0.9 + (i % 2) * 0.15, isDark));
       [0.04, 0.09, 0.13].forEach((r, i) => drawTree(width * r, height * 0.68 + i * 45, 0.8, isDark));
       [0.87, 0.92, 0.96].forEach((r, i) => drawTree(width * r, height * 0.70 + i * 40, 0.8, isDark));
 
       ctx.restore();
     }
 
+    // Köprü direkleri uzatıldı (suyun ve alt tabakanın derinliklerine kadar rahatça iner)
     function drawBridge(isDark) {
-      const t1 = width * 0.24, t2 = width * 0.76, d1 = getBridgeDeckY(t1), top = d1 - 90;
+      const t1 = width * 0.24, t2 = width * 0.76, d1 = getBridgeDeckY(t1), top = d1 - 105;
+      const towerBottom = height * 0.74;
       ctx.save();
-      const steel = isDark ? 'rgba(224,242,254,0.34)' : 'rgba(11,25,44,0.32)';
+      const steel = isDark ? 'rgba(224,242,254,0.36)' : 'rgba(11,25,44,0.35)';
       ctx.strokeStyle = steel; ctx.fillStyle = steel;
       [t1, t2].forEach(tx => {
-        ctx.fillRect(tx - 4.5, top, 9, height * 0.56 - top);
-        ctx.fillRect(tx - 10, top + 22, 20, 3.5);
-        ctx.fillRect(tx - 10, top + 52, 20, 3.5);
+        ctx.fillRect(tx - 5, top, 10, Math.max(60, towerBottom - top));
+        ctx.fillRect(tx - 11, top + 24, 22, 3.8);
+        ctx.fillRect(tx - 11, top + 58, 22, 3.8);
       });
       ctx.lineWidth = 1.6;
       ctx.beginPath();
@@ -853,10 +1020,11 @@
       ctx.clearRect(0, 0, width, height);
       const isDark = document.documentElement.classList.contains('dark');
 
-      // 0. Gökyüzü (Sabah: Güneş + Bulutlar, Gece: Hilal Ay + Yıldızlar)
+      // 0. Gökyüzü (Sabah: Güneş + Bulutlar, Gece: Hilal Ay + Yıldızlar) ve Havadaki Kuşlar
       drawSky(ts, isDark);
+      drawBirds(ts, isDark);
 
-      // 1. Boğaz Suları ve Gemiler
+      // 1. Boğaz Suları, Gemiler ve Balık Popülasyonu
       waveLayers.forEach((layer, idx) => {
         ships.filter(s => s.layerIdx === idx).forEach(ship => {
           ship.x += ship.speed * ship.dir;
@@ -877,10 +1045,12 @@
         ctx.fillStyle = grad; ctx.fill();
       });
 
-      // 2. Sayfanın En Altına Kadar Uzanan Rastgele Çıkıntılı İki Yaka
+      fishes.forEach(fish => drawFish(fish, ts, isDark));
+
+      // 2. Sayfanın En Altına Kadar Uzanan İki Yaka ve Dengeli Binalar
       drawFullShores(isDark);
 
-      // 3. Köprü ve Üzerinde İlerleyen Tırlar
+      // 3. Uzun Direkli Köprü ve Üzerinde İlerleyen Tırlar
       drawBridge(isDark);
       trucks.forEach(tr => {
         tr.x += tr.speed * tr.dir;
