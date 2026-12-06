@@ -197,7 +197,7 @@
       <section id="view-hubs" class="tab-view hidden space-y-5">
         <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
           <span class="font-bold uppercase text-sky-700 dark:text-sky-300">İşlev Rehberi (Hub Merkezleri):</span>
-          Ana lojistik üslerini yönetir. Yeni Hub eklendiğinde tüm seçim listelerine anında yansır.
+          Ana lojistik üslerini yönetir. Yeni Hub eklendiğinde tüm seçim listelerine anında yansır ve tamamlanan teslimat kapasitesi kullanılan kapasiteye eklenir.
         </div>
         <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
           <h2 class="font-display text-base font-bold mb-3">Yeni Hub Merkezi Ekle</h2>
@@ -215,7 +215,7 @@
             <table class="w-full text-left border-collapse text-sm">
               <thead>
                 <tr class="border-b border-navy-900/10 dark:border-sky-300/20 bg-slate-100/80 dark:bg-navy-950/80 text-xs font-bold uppercase text-slate-600 dark:text-sky-200">
-                  <th class="py-3 px-4">Hub ID</th><th class="py-3 px-4">Merkez Adı</th><th class="py-3 px-4">Şehir</th><th class="py-3 px-4">İşlev</th><th class="py-3 px-4">Yük / Kapasite</th><th class="py-3 px-4 text-right">İşlem</th>
+                  <th class="py-3 px-4">Hub ID</th><th class="py-3 px-4">Merkez Adı</th><th class="py-3 px-4">Şehir</th><th class="py-3 px-4">İşlev</th><th class="py-3 px-4">Kullanılan / Kapasite</th><th class="py-3 px-4 text-right">İşlem</th>
                 </tr>
               </thead>
               <tbody id="hubsTableBody"></tbody>
@@ -228,7 +228,7 @@
       <section id="view-couriers" class="tab-view hidden space-y-5">
         <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
           <span class="font-bold uppercase text-sky-700 dark:text-sky-300">İşlev Rehberi (Kurye &amp; Araçlar):</span>
-          25 farklı lojistik aracı seçeneği arasından taşıma kapasitesine ve araç tipine göre filo personelini yönetir.
+          25 farklı lojistik aracı seçeneği arasından filo personelini yönetir. Görevdeki kuryeler silinemez; atamalar yalnızca müsait kuryelere yapılır.
         </div>
         <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
           <h2 class="font-display text-base font-bold mb-3">Yeni Kurye / Araç Ekle</h2>
@@ -241,16 +241,43 @@
             <button type="submit" class="px-4 py-2 rounded-lg bg-navy-900 dark:bg-white text-white dark:text-navy-950 text-sm font-semibold cursor-pointer">+ Araç Ekle</button>
           </form>
         </div>
-        <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 rounded-xl shadow-sm overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr class="border-b border-navy-900/10 dark:border-sky-300/20 bg-slate-100/80 dark:bg-navy-950/80 text-xs font-bold uppercase text-slate-600 dark:text-sky-200">
-                  <th class="py-3 px-4">Kurye ID</th><th class="py-3 px-4">Sürücü</th><th class="py-3 px-4">Araç</th><th class="py-3 px-4">Kapasite</th><th class="py-3 px-4">Bağlı Hub</th><th class="py-3 px-4">Durum</th><th class="py-3 px-4 text-right">İşlem</th>
-                </tr>
-              </thead>
-              <tbody id="couriersTableBody"></tbody>
-            </table>
+
+        <!-- Müsait ve Görevde İki Pencere -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Müsait Kuryeler Penceresi -->
+          <div class="panel-card bg-emerald-50/80 dark:bg-navy-900/92 border border-emerald-500/30 rounded-xl shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-emerald-500/25 flex items-center justify-between">
+              <h3 class="font-display text-sm font-bold text-emerald-900 dark:text-emerald-200">🟢 Müsait Kuryeler</h3>
+              <span id="availableCouriersCount" class="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/20 text-emerald-800 dark:text-emerald-200">0</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="border-b border-emerald-500/20 bg-emerald-100/60 dark:bg-navy-950/80 text-xs font-bold uppercase text-emerald-900 dark:text-emerald-200">
+                    <th class="py-2.5 px-3">ID</th><th class="py-2.5 px-3">Kurye</th><th class="py-2.5 px-3">Araç</th><th class="py-2.5 px-3">Hub</th><th class="py-2.5 px-3 text-right">İşlem</th>
+                  </tr>
+                </thead>
+                <tbody id="availableCouriersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Görevde Kuryeler Penceresi -->
+          <div class="panel-card bg-amber-50/80 dark:bg-navy-900/92 border border-amber-500/35 rounded-xl shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-amber-500/25 flex items-center justify-between">
+              <h3 class="font-display text-sm font-bold text-amber-900 dark:text-amber-200">🟡 Görevde Kuryeler</h3>
+              <span id="busyCouriersCount" class="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-800 dark:text-amber-200">0</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="border-b border-amber-500/20 bg-amber-100/60 dark:bg-navy-950/80 text-xs font-bold uppercase text-amber-900 dark:text-amber-200">
+                    <th class="py-2.5 px-3">ID</th><th class="py-2.5 px-3">Kurye</th><th class="py-2.5 px-3">Araç</th><th class="py-2.5 px-3">Hub</th><th class="py-2.5 px-3 text-right">İşlem</th>
+                  </tr>
+                </thead>
+                <tbody id="busyCouriersTableBody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
@@ -315,10 +342,18 @@
 
     const COMPLETED_STATUS = "Teslimat süreci tamamlandı";
     const STATUS_STEPS = ["Hazırlanıyor", "Yolda", "Teslim Edildi", COMPLETED_STATUS];
+    const BUSY_COURIER_MSG = "Görevi bitmeden yeni görev atanamaz, müsait kuryelere atama yapınız.";
 
     const completedRecordsMap = new Map();
     const lockedCompletedIds = new Set();
     const explicitlyReleasedCouriers = new Set();
+    const hubCompletedLoadMap = new Map();
+    let newCourierSeq = 30;
+
+    const NEW_COURIER_NAMES = [
+      "Mert Karahan", "Elif Sönmez", "Oğuzhan Demirci", "Büşra Aksoy",
+      "Tolga Yavuz", "Cansu Güneş", "Serkan Taş", "İrem Korkmaz"
+    ];
 
     const VEHICLE_OPTIONS = [
       "Tır (40ft Konteyner)", "Tır (20ft Konteyner)", "Ağır Nakliye Tırı", "Tenteli Lojistik Tırı",
@@ -406,7 +441,7 @@
       box.textContent = msg;
       box.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-xs font-semibold ${isError ? 'bg-red-600 text-white' : 'bg-navy-900 dark:bg-white text-white dark:text-navy-950'}`;
       box.classList.remove('hidden');
-      setTimeout(() => box.classList.add('hidden'), 3000);
+      setTimeout(() => box.classList.add('hidden'), 3200);
     }
 
     function switchTab(tab) {
@@ -419,6 +454,12 @@
       const active = document.getElementById('tab-' + tab);
       active.classList.remove('border-transparent', 'text-slate-500', 'dark:text-sky-200/70');
       active.classList.add('border-navy-900', 'dark:border-white', 'text-navy-900', 'dark:text-white');
+    }
+
+    function getEffectiveHubLoad(hub) {
+      const base = parseFloat(hub.current_load) || 0;
+      const added = hubCompletedLoadMap.get(hub.id) || 0;
+      return Math.round((base + added) * 10) / 10;
     }
 
     function applyLockedCompletedState() {
@@ -451,7 +492,6 @@
         .reduce((sum, p) => sum + (parseFloat(p.weight) || 0), 0);
     }
 
-    // Her tamamlanan teslimatta ilgili araç boşa çıkarılıp müsait araçlara geçer
     function syncCouriersWithPackages() {
       ensureFleetCouriers();
 
@@ -477,6 +517,7 @@
         completedRecordsMap.clear();
         lockedCompletedIds.clear();
         explicitlyReleasedCouriers.clear();
+        hubCompletedLoadMap.clear();
       }
       try {
         const res = await fetch(fresh ? '/api/state?fresh=1' : '/api/state');
@@ -500,7 +541,29 @@
       return courier.status === "Müsait" && (used + weight) <= cap;
     }
 
-    function pickDifferentAvailableCourier(excludeCourierId, weight = 50) {
+    function createNewCourierWhenAllBusy(hubId = "HUB-IST", minCapacity = 2000) {
+      const name = NEW_COURIER_NAMES[(newCourierSeq - 30) % NEW_COURIER_NAMES.length];
+      const vehicle = VEHICLE_OPTIONS[(newCourierSeq - 30) % VEHICLE_OPTIONS.length];
+      const id = "CUR-" + (newCourierSeq++);
+      const newCourier = {
+        id,
+        name,
+        vehicle,
+        capacity: Math.max(2500, minCapacity),
+        status: "Müsait",
+        hub_id: hubId || (state.hubs[0] ? state.hubs[0].id : "HUB-IST")
+      };
+      state.couriers.push(newCourier);
+      explicitlyReleasedCouriers.add(id);
+      state.logs.unshift({
+        time: formatTimeNow(),
+        level: "INFO",
+        message: `[Yeni Kurye] Tüm kuryeler görevde olduğu için yeni kurye tanımlandı: ${id} — ${name} (${vehicle}).`
+      });
+      return newCourier;
+    }
+
+    function pickDifferentAvailableCourier(excludeCourierId, weight = 50, preferredHub = "HUB-IST") {
       const candidates = state.couriers.filter(
         c => c.id !== excludeCourierId && isCourierAvailableForWeight(c, weight)
       );
@@ -508,17 +571,20 @@
         return candidates[Math.floor(Math.random() * candidates.length)].id;
       }
       const anyAvailable = state.couriers.filter(c => isCourierAvailableForWeight(c, weight));
-      return anyAvailable.length > 0 ? anyAvailable[0].id : null;
+      if (anyAvailable.length > 0) {
+        return anyAvailable[0].id;
+      }
+      const created = createNewCourierWhenAllBusy(preferredHub, Math.ceil(weight * 2));
+      return created.id;
     }
 
-    // Her tamamlanan teslimattan sonra %90 oranında 1, %10 oranında 2 yeni teslimat eklensin
     function spawnReplacementDeliveries(completedPkg) {
       const count = Math.random() < 0.9 ? 1 : 2;
       const createdIds = [];
 
       for (let i = 0; i < count; i++) {
         const cargo = AUTO_CARGO_POOL[Math.floor(Math.random() * AUTO_CARGO_POOL.length)];
-        const assignedCourier = pickDifferentAvailableCourier(completedPkg.courier_id, cargo.weight);
+        const assignedCourier = pickDifferentAvailableCourier(completedPkg.courier_id, cargo.weight, completedPkg.destination_hub);
         if (!assignedCourier) break;
 
         let originHub = "HUB-IST";
@@ -556,22 +622,30 @@
       }
     }
 
-    function validateCourierAndCapacity(selectedCourierId, weight) {
+    function validateCourierAndCapacity(selectedCourierId, weight, hubId = "HUB-IST") {
       if (!state.couriers || state.couriers.length === 0) {
-        return { ok: false, message: "Şoför bitti! Sistemde kayıtlı şoför/araç bulunmuyor." };
+        const created = createNewCourierWhenAllBusy(hubId, Math.ceil(weight * 2));
+        return { ok: true, assignedCourierId: created.id };
       }
 
       if (!selectedCourierId || selectedCourierId === "Atanmadı") {
         const availableCouriers = state.couriers.filter(c => isCourierAvailableForWeight(c, weight));
         if (availableCouriers.length === 0) {
-          return { ok: false, message: "Şoför bitti! Uygun müsait araç/şoför kalmadı." };
+          const created = createNewCourierWhenAllBusy(hubId, Math.ceil(weight * 2));
+          showToast(`Tüm kuryeler görevdeydi, yeni kurye atandı: ${created.name}`);
+          return { ok: true, assignedCourierId: created.id };
         }
         return { ok: true, assignedCourierId: availableCouriers[0].id };
       }
 
       const courier = state.couriers.find(c => c.id === selectedCourierId);
       if (!courier) {
-        return { ok: false, message: "Şoför bitti! Seçilen araç/şoför bulunamadı." };
+        const created = createNewCourierWhenAllBusy(hubId, Math.ceil(weight * 2));
+        return { ok: true, assignedCourierId: created.id };
+      }
+
+      if (courier.status !== "Müsait") {
+        return { ok: false, message: BUSY_COURIER_MSG };
       }
 
       const cap = parseFloat(courier.capacity) || 0;
@@ -580,11 +654,20 @@
         return { ok: false, message: `Kapasite aşıldı! ${courier.name} (${courier.vehicle}) kapasitesi: ${cap} kg.` };
       }
 
-      if (courier.status && courier.status !== "Müsait") {
-        return { ok: false, message: `Bu araç şu an müsait değil (${courier.name} — ${courier.vehicle}).` };
-      }
-
       return { ok: true, assignedCourierId: courier.id };
+    }
+
+    function addCompletedWeightToHubs(pkg) {
+      const w = parseFloat(pkg.weight) || 0;
+      if (w <= 0) return;
+      [pkg.destination_hub, pkg.origin_hub].forEach(hId => {
+        if (!hId) return;
+        const hubObj = state.hubs.find(h => h.id === hId);
+        if (hubObj) {
+          const prevAdded = hubCompletedLoadMap.get(hId) || 0;
+          hubCompletedLoadMap.set(hId, Math.round((prevAdded + w) * 10) / 10);
+        }
+      });
     }
 
     function renderAll() {
@@ -628,10 +711,15 @@
         if (document.getElementById('routeOrigin').value === document.getElementById('routeDest').value) document.getElementById('routeDest').selectedIndex = 1;
       }
 
+      // Sadece müsait kuryeler seçilebilir
       const availableCouriers = state.couriers.filter(c => c.status === "Müsait");
+      const busyCouriers = state.couriers.filter(c => c.status !== "Müsait");
+      document.getElementById('availableCouriersCount').textContent = availableCouriers.length;
+      document.getElementById('busyCouriersCount').textContent = busyCouriers.length;
+
       const prevCourier = document.getElementById('pkgCourier').value;
       document.getElementById('pkgCourier').innerHTML =
-        `<option value="">Müsait Araç Seçin (${availableCouriers.length} Araç)</option>` +
+        `<option value="">Müsait Kurye Seçin (${availableCouriers.length} Müsait)</option>` +
         availableCouriers.map(c => {
           const used = getCourierAssignedWeight(c.id);
           return `<option value="${c.id}">${c.id} — ${c.name} · ${c.vehicle} (${used.toFixed(0)}/${c.capacity} kg)</option>`;
@@ -676,36 +764,48 @@
           </td>
         </tr>`).join('');
 
-      document.getElementById('hubsTableBody').innerHTML = state.hubs.map(h => `
+      document.getElementById('hubsTableBody').innerHTML = state.hubs.map(h => {
+        const effLoad = getEffectiveHubLoad(h);
+        return `
         <tr class="border-b border-navy-900/10 dark:border-sky-300/15">
           <td class="py-3 px-4 font-mono font-semibold">${h.id}</td>
           <td class="py-3 px-4 font-medium">${h.name}</td>
           <td class="py-3 px-4">${h.city}</td>
           <td class="py-3 px-4 text-xs">${h.role || 'Aktarma'}</td>
-          <td class="py-3 px-4 font-mono text-xs">${h.current_load} / ${h.capacity}</td>
+          <td class="py-3 px-4 font-mono text-xs">${effLoad} / ${h.capacity} kg</td>
           <td class="py-3 px-4 text-right">
             <button onclick="deleteItem('hubs', '${h.id}')" class="px-2.5 py-1 rounded-lg border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold hover:bg-red-600 hover:text-white cursor-pointer">Sil</button>
           </td>
-        </tr>`).join('');
-
-      document.getElementById('couriersTableBody').innerHTML = state.couriers.map(c => {
-        const used = getCourierAssignedWeight(c.id);
-        const badgeStyle = c.status === "Müsait"
-          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-200"
-          : "bg-amber-500/15 text-amber-800 dark:text-amber-200";
-        return `
-        <tr class="border-b border-navy-900/10 dark:border-sky-300/15">
-          <td class="py-3 px-4 font-mono font-semibold">${c.id}</td>
-          <td class="py-3 px-4 font-medium">${c.name}</td>
-          <td class="py-3 px-4">${c.vehicle}</td>
-          <td class="py-3 px-4 font-mono text-xs">${used.toFixed(0)} / ${c.capacity} kg</td>
-          <td class="py-3 px-4 font-mono text-xs">${c.hub_id}</td>
-          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-xs ${badgeStyle} font-semibold">${c.status}</span></td>
-          <td class="py-3 px-4 text-right">
-            <button onclick="deleteItem('couriers', '${c.id}')" class="px-2.5 py-1 rounded-lg border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold hover:bg-red-600 hover:text-white cursor-pointer">Sil</button>
-          </td>
         </tr>`;
       }).join('');
+
+      // Müsait Kuryeler penceresi
+      document.getElementById('availableCouriersTableBody').innerHTML = availableCouriers.length === 0
+        ? `<tr><td colspan="5" class="py-5 px-3 text-center text-xs text-slate-500 dark:text-sky-200/75">Müsait kurye bulunmuyor.</td></tr>`
+        : availableCouriers.map(c => `
+        <tr class="border-b border-emerald-500/15">
+          <td class="py-2.5 px-3 font-mono font-semibold text-xs">${c.id}</td>
+          <td class="py-2.5 px-3 font-medium text-xs">${c.name}</td>
+          <td class="py-2.5 px-3 text-xs">${c.vehicle}</td>
+          <td class="py-2.5 px-3 font-mono text-xs">${c.hub_id}</td>
+          <td class="py-2.5 px-3 text-right">
+            <button onclick="deleteItem('couriers', '${c.id}')" class="px-2 py-1 rounded-lg border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold hover:bg-red-600 hover:text-white cursor-pointer">Sil</button>
+          </td>
+        </tr>`).join('');
+
+      // Görevde Kuryeler penceresi (silinemez)
+      document.getElementById('busyCouriersTableBody').innerHTML = busyCouriers.length === 0
+        ? `<tr><td colspan="5" class="py-5 px-3 text-center text-xs text-slate-500 dark:text-sky-200/75">Görevde kurye bulunmuyor.</td></tr>`
+        : busyCouriers.map(c => `
+        <tr class="border-b border-amber-500/15">
+          <td class="py-2.5 px-3 font-mono font-semibold text-xs">${c.id}</td>
+          <td class="py-2.5 px-3 font-medium text-xs">${c.name}</td>
+          <td class="py-2.5 px-3 text-xs">${c.vehicle}</td>
+          <td class="py-2.5 px-3 font-mono text-xs">${c.hub_id}</td>
+          <td class="py-2.5 px-3 text-right">
+            <button onclick="deleteItem('couriers', '${c.id}')" class="px-2 py-1 rounded-lg border border-amber-500/40 text-amber-800 dark:text-amber-200 text-xs font-semibold opacity-75 cursor-not-allowed">Görevde</button>
+          </td>
+        </tr>`).join('');
 
       document.getElementById('routesTableBody').innerHTML = state.routes.map(r => `
         <tr class="border-b border-navy-900/10 dark:border-sky-300/15">
@@ -730,8 +830,9 @@
         </div>`).join('');
 
       document.getElementById('hubAnalyticsContainer').innerHTML = state.hubs.map(h => {
-        const pct = Math.min(100, Math.round((h.current_load / h.capacity) * 100));
-        return `<div><div class="flex justify-between text-xs font-semibold mb-1"><span>${h.id} — ${h.name}</span><span class="font-mono">%${pct}</span></div>
+        const effLoad = getEffectiveHubLoad(h);
+        const pct = Math.min(100, Math.round((effLoad / h.capacity) * 100));
+        return `<div><div class="flex justify-between text-xs font-semibold mb-1"><span>${h.id} — ${h.name} (${effLoad}/${h.capacity} kg)</span><span class="font-mono">%${pct}</span></div>
           <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-navy-950 overflow-hidden"><div class="h-full bg-gradient-to-r from-sky-500 to-navy-900 dark:from-sky-300 dark:to-white rounded-full" style="width:${pct}%"></div></div></div>`;
       }).join('');
 
@@ -771,6 +872,7 @@
         pkg.completed_timestamp = nowTs;
         lockedCompletedIds.add(id);
         completedRecordsMap.set(id, { ...pkg });
+        addCompletedWeightToHubs(pkg);
 
         if (pkg.courier_id && pkg.courier_id !== "Atanmadı") {
           explicitlyReleasedCouriers.add(pkg.courier_id);
@@ -781,11 +883,11 @@
         state.logs.unshift({
           time: nowTime,
           level: "SUCCESS",
-          message: `[Tamamlandı] ${id} (${nowTime}) tamamlandı; ${pkg.courier_id} aracı müsait araçlara eklendi.`
+          message: `[Tamamlandı] ${id} (${nowTime}) tamamlandı; ${pkg.weight} kg hub kapasitesine eklendi, ${pkg.courier_id} müsait kuryelere geçti.`
         });
 
         spawnReplacementDeliveries(pkg);
-        showToast(`${id} tamamlandı (${nowTime}). ${pkg.courier_id} müsait araçlara eklendi.`);
+        showToast(`${id} tamamlandı (${nowTime}). ${pkg.courier_id} müsait kuryelere eklendi.`);
       } else {
         state.logs.unshift({ time: nowTime, level: "INFO", message: `[Durum] ${id} → ${targetStatus}` });
         showToast(`${id} → ${targetStatus}`);
@@ -807,6 +909,12 @@
       if (type === 'packages' && (lockedCompletedIds.has(id) || state.packages.some(item => item.id === id && item.status === COMPLETED_STATUS))) {
         return showToast("Tamamlanan teslimat kaydı silinemez.", true);
       }
+      if (type === 'couriers') {
+        const courier = state.couriers.find(c => c.id === id);
+        if (courier && courier.status !== "Müsait") {
+          return showToast(BUSY_COURIER_MSG, true);
+        }
+      }
       try {
         const res = await fetch(`/api/${type}/${id}`, { method: 'DELETE' });
         if (res.ok) {
@@ -825,7 +933,12 @@
       e.preventDefault();
       const weight = parseFloat(document.getElementById('pkgWeight').value);
       const rawCourier = document.getElementById('pkgCourier').value;
-      const check = validateCourierAndCapacity(rawCourier, weight);
+      const originHub = document.getElementById('pkgOrigin').value;
+      const destHub = document.getElementById('pkgDest').value;
+
+      if (originHub === destHub) return showToast("Çıkış ve varış hub aynı olamaz.", true);
+
+      const check = validateCourierAndCapacity(rawCourier, weight, destHub);
       if (!check.ok) {
         state.logs.unshift({ time: formatTimeNow(), level: "WARNING", message: `[Uyarı] ${check.message}` });
         renderAll();
@@ -835,11 +948,10 @@
       const payload = {
         description: document.getElementById('pkgDesc').value,
         weight,
-        origin_hub: document.getElementById('pkgOrigin').value,
-        destination_hub: document.getElementById('pkgDest').value,
+        origin_hub: originHub,
+        destination_hub: destHub,
         courier_id: check.assignedCourierId
       };
-      if (payload.origin_hub === payload.destination_hub) return showToast("Çıkış ve varış hub aynı olamaz.", true);
       explicitlyReleasedCouriers.delete(payload.courier_id);
       try {
         const res = await fetch('/api/packages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -873,7 +985,13 @@
       };
       try {
         const res = await fetch('/api/hubs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        if (res.ok) { e.target.reset(); showToast(`${payload.id} eklendi.`); return loadState(false); }
+        if (res.ok) {
+          if (!state.hubs.some(h => h.id === payload.id)) state.hubs.push(payload);
+          state.logs.unshift({ time: formatTimeNow(), level: "SUCCESS", message: `[Hub] ${payload.id} eklendi.` });
+          e.target.reset();
+          renderAll();
+          return showToast(`${payload.id} eklendi.`);
+        }
       } catch (_) {}
       state.hubs.push(payload);
       state.logs.unshift({ time: formatTimeNow(), level: "SUCCESS", message: `[Hub] ${payload.id} eklendi.` });
