@@ -141,7 +141,7 @@
       <section id="view-packages" class="tab-view space-y-5">
         <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
           <span class="font-bold uppercase text-sky-700 dark:text-sky-300">İşlev Rehberi (Paket Yönetimi):</span>
-          Yeni kargo kaydı oluşturulur, çıkış/varış Hub ve müsait araç atanır. Durum menüsünden veya <strong>"Durum İlerlet"</strong> ile <em>Hazırlanıyor → Yolda → Teslim Edildi → Teslimat süreci tamamlandı</em> adımları ilerletilir; tamamlanan kargolar saat sırasıyla <strong>Tamamlanan Teslimatlar</strong> paneline aktarılır, her 3 tamamlanan teslimatta 1 araç müsait araçlara geçer ve 1, 2 veya 3 yeni teslimat yola çıkar.
+          Yeni kargo kaydı oluşturulur, çıkış/varış Hub ve müsait araç atanır. Durum menüsünden veya <strong>"Durum İlerlet"</strong> ile <em>Hazırlanıyor → Yolda → Teslim Edildi → Teslimat süreci tamamlandı</em> adımları ilerletilir; tamamlanan kargolar saat sırasıyla <strong>Tamamlanan Teslimatlar</strong> paneline aktarılır, teslimatı tamamlanan araç müsait araçlara geçer ve %90 ihtimalle 1, %10 ihtimalle 2 yeni teslimat yola çıkar.
         </div>
         <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
           <h2 class="font-display text-base font-bold mb-3">Yeni Paket Oluştur</h2>
@@ -318,7 +318,7 @@
 
     const completedRecordsMap = new Map();
     const lockedCompletedIds = new Set();
-    let completedBatchCounter = 0;
+    const explicitlyReleasedCouriers = new Set();
 
     const VEHICLE_OPTIONS = [
       "Tır (40ft Konteyner)", "Tır (20ft Konteyner)", "Ağır Nakliye Tırı", "Tenteli Lojistik Tırı",
@@ -451,11 +451,9 @@
         .reduce((sum, p) => sum + (parseFloat(p.weight) || 0), 0);
     }
 
-    // Her 3 tamamlanan teslimatta 1 araç müsait araçlara geçer; ilk 8 araç başlangıçta müsait tutulur
+    // Her tamamlanan teslimatta ilgili araç boşa çıkarılıp müsait araçlara geçer
     function syncCouriersWithPackages() {
       ensureFleetCouriers();
-      const freeableFromBatch = Math.floor(completedBatchCounter / 3);
-      const baseAvailableCount = Math.min(state.couriers.length, 8 + freeableFromBatch);
 
       const busyByActivePkg = new Set(
         state.packages
@@ -463,15 +461,13 @@
           .map(p => p.courier_id)
       );
 
-      let availableAssigned = 0;
       state.couriers.forEach(c => {
-        if (busyByActivePkg.has(c.id)) {
-          c.status = "Görevde";
-        } else if (availableAssigned < baseAvailableCount) {
+        if (explicitlyReleasedCouriers.has(c.id)) {
           c.status = "Müsait";
-          availableAssigned++;
-        } else {
+        } else if (busyByActivePkg.has(c.id)) {
           c.status = "Görevde";
+        } else {
+          c.status = "Müsait";
         }
       });
     }
@@ -480,7 +476,7 @@
       if (fresh) {
         completedRecordsMap.clear();
         lockedCompletedIds.clear();
-        completedBatchCounter = 0;
+        explicitlyReleasedCouriers.clear();
       }
       try {
         const res = await fetch(fresh ? '/api/state?fresh=1' : '/api/state');
@@ -515,8 +511,9 @@
       return anyAvailable.length > 0 ? anyAvailable[0].id : null;
     }
 
+    // Her tamamlanan teslimattan sonra %90 oranında 1, %10 oranında 2 yeni teslimat eklensin
     function spawnReplacementDeliveries(completedPkg) {
-      const count = Math.floor(1 + Math.random() * 3); // 1, 2 veya 3 yeni teslimat
+      const count = Math.random() < 0.9 ? 1 : 2;
       const createdIds = [];
 
       for (let i = 0; i < count; i++) {
@@ -545,6 +542,7 @@
           status: "Yolda"
         };
         state.packages.unshift(newPkg);
+        explicitlyReleasedCouriers.delete(assignedCourier);
         createdIds.push(`${newId} (${assignedCourier})`);
         syncCouriersWithPackages();
       }
@@ -553,7 +551,7 @@
         state.logs.unshift({
           time: formatTimeNow(),
           level: "INFO",
-          message: `[Yeni Sevkiyat] ${completedPkg.id} tamamlandıktan sonra müsait araçlardan ${createdIds.length} yeni teslimat yola çıktı: ${createdIds.join(", ")}.`
+          message: `[Yeni Sevkiyat] ${completedPkg.id} tamamlandıktan sonra (${createdIds.length} adet) yeni teslimat eklendi: ${createdIds.join(", ")}.`
         });
       }
     }
@@ -773,25 +771,21 @@
         pkg.completed_timestamp = nowTs;
         lockedCompletedIds.add(id);
         completedRecordsMap.set(id, { ...pkg });
-        completedBatchCounter++;
 
-        const unlockedNewVehicle = completedBatchCounter % 3 === 0;
+        if (pkg.courier_id && pkg.courier_id !== "Atanmadı") {
+          explicitlyReleasedCouriers.add(pkg.courier_id);
+        }
+
         syncCouriersWithPackages();
 
         state.logs.unshift({
           time: nowTime,
           level: "SUCCESS",
-          message: unlockedNewVehicle
-            ? `[Tamamlandı] ${id} (${nowTime}) tamamlandı (${completedBatchCounter}. teslimat); 1 araç müsait araçlara eklendi.`
-            : `[Tamamlandı] ${id} (${nowTime}) tamamlandı (${completedBatchCounter}. teslimat).`
+          message: `[Tamamlandı] ${id} (${nowTime}) tamamlandı; ${pkg.courier_id} aracı müsait araçlara eklendi.`
         });
 
         spawnReplacementDeliveries(pkg);
-        showToast(
-          unlockedNewVehicle
-            ? `${id} tamamlandı (${nowTime}). 3 teslimat tamamlandı: 1 araç müsait araçlara eklendi!`
-            : `${id} tamamlandı (${nowTime}).`
-        );
+        showToast(`${id} tamamlandı (${nowTime}). ${pkg.courier_id} müsait araçlara eklendi.`);
       } else {
         state.logs.unshift({ time: nowTime, level: "INFO", message: `[Durum] ${id} → ${targetStatus}` });
         showToast(`${id} → ${targetStatus}`);
@@ -846,6 +840,7 @@
         courier_id: check.assignedCourierId
       };
       if (payload.origin_hub === payload.destination_hub) return showToast("Çıkış ve varış hub aynı olamaz.", true);
+      explicitlyReleasedCouriers.delete(payload.courier_id);
       try {
         const res = await fetch('/api/packages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         if (res.ok) {
@@ -897,6 +892,7 @@
         hub_id: document.getElementById('courierHub').value,
         status: "Müsait"
       };
+      explicitlyReleasedCouriers.add(payload.id);
       try {
         const res = await fetch('/api/couriers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         if (res.ok) { e.target.reset(); showToast(`${payload.id} eklendi.`); return loadState(false); }
@@ -1237,7 +1233,6 @@
         }
       });
 
-      // Şehir sokak aydınlatmaları
       const lampBaseY = height * 0.456;
       streetLampRatios.forEach(r => {
         const lx = width * r;
@@ -1358,7 +1353,6 @@
       ctx.restore();
     }
 
-    // Köprü direkleri ve köprü ışıklandırmaları
     function drawBridge(isDark) {
       const t1 = width * 0.24, t2 = width * 0.76, d1 = getBridgeDeckY(t1), top = d1 - 105;
       const towerBottom = height * 0.74;
@@ -1384,7 +1378,6 @@
       for (let x = 0; x <= width; x += 12) { const y = getBridgeDeckY(x); x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
       ctx.stroke();
 
-      // Köprü tabliye ve kule ışıklandırmaları
       const lightGlowRadius = isDark ? 14 : 8;
       for (let x = width * 0.08; x <= width * 0.92; x += width * 0.07) {
         const ly = getBridgeDeckY(x) - 3;
@@ -1417,7 +1410,6 @@
       ctx.restore();
     }
 
-    // Araçlarda far ve stop lambaları
     function drawTruck(tr, isDark) {
       const y = getBridgeDeckY(tr.x) + tr.laneOffset;
       const angle = Math.atan2(getBridgeDeckY(tr.x + 10) + tr.laneOffset - y, 10);
@@ -1425,17 +1417,14 @@
       ctx.translate(tr.x, y); ctx.rotate(angle);
       if (tr.dir === -1) ctx.scale(-1, 1);
 
-      // Tekerlekler
       ctx.fillStyle = isDark ? '#E2E8F0' : '#0B192C';
       [-20, -14, 3].forEach(wx => { ctx.beginPath(); ctx.arc(wx, -2, 2.1, 0, Math.PI * 2); ctx.fill(); });
 
-      // Dorse ve kabin
       ctx.fillStyle = isDark ? '#38BDF8' : tr.trailer;
       ctx.fillRect(-25, -11.5, 22, 8);
       ctx.fillStyle = isDark ? '#FFFFFF' : '#0B192C';
       ctx.fillRect(-2, -9.5, 8, 6.5);
 
-      // Ön far ışığı (+x yönü)
       const headLightGrad = ctx.createLinearGradient(6, -6, 26, -4);
       headLightGrad.addColorStop(0, isDark ? 'rgba(254, 249, 195, 0.75)' : 'rgba(254, 240, 138, 0.45)');
       headLightGrad.addColorStop(1, 'rgba(254, 249, 195, 0)');
@@ -1453,7 +1442,6 @@
       ctx.arc(6.5, -5.8, 1.7, 0, Math.PI * 2);
       ctx.fill();
 
-      // Arka stop lambası (-x yönü)
       const tailGlow = ctx.createRadialGradient(-25.5, -6, 0.5, -25.5, -6, isDark ? 7 : 4.5);
       tailGlow.addColorStop(0, 'rgba(239, 68, 68, 0.9)');
       tailGlow.addColorStop(1, 'rgba(239, 68, 68, 0)');
