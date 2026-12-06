@@ -141,7 +141,7 @@
       <section id="view-packages" class="tab-view space-y-5">
         <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
           <span class="font-bold uppercase text-sky-700 dark:text-sky-300">İşlev Rehberi (Paket Yönetimi):</span>
-          Yeni kargo kaydı oluşturulur, çıkış/varış Hub ve uygun araç atanır. <strong>"Durum İlerlet"</strong> ile <em>Hazırlanıyor → Yolda → Teslim Edildi → Teslimat süreci tamamlandı</em> adımları ilerletilir; tamamlanan kargolar saat sırasıyla <strong>Tamamlanan Teslimatlar</strong> paneline aktarılır ve aracı boşa çıkar.
+          Yeni kargo kaydı oluşturulur, çıkış/varış Hub ve müsait araç atanır. Durum menüsünden veya <strong>"Durum İlerlet"</strong> ile <em>Hazırlanıyor → Yolda → Teslim Edildi → Teslimat süreci tamamlandı</em> adımları ilerletilir; tamamlanan kargolar saat sırasıyla <strong>Tamamlanan Teslimatlar</strong> paneline aktarılır, araç boşa çıkar ve 1, 2 veya 3 yeni teslimat yola çıkar.
         </div>
         <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
           <h2 class="font-display text-base font-bold mb-3">Yeni Paket Oluştur</h2>
@@ -178,13 +178,13 @@
               <h3 class="font-display text-sm font-bold text-emerald-900 dark:text-emerald-200">✅ Tamamlanan Teslimatlar</h3>
               <span id="completedCountBadge" class="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/20 text-emerald-800 dark:text-emerald-200">0</span>
             </div>
-            <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Tamamlanma saatine göre sıralı</span>
+            <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Son tamamlanan en üstte</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-sm">
               <thead>
                 <tr class="border-b border-emerald-500/20 bg-emerald-100/60 dark:bg-navy-950/80 text-xs font-bold uppercase text-emerald-900 dark:text-emerald-200">
-                  <th class="py-3 px-4">Paket ID</th><th class="py-3 px-4">Yük Açıklaması</th><th class="py-3 px-4">Ağırlık</th><th class="py-3 px-4">Çıkış → Varış</th><th class="py-3 px-4">Atanan Araç</th><th class="py-3 px-4">Tamamlanma Saati</th><th class="py-3 px-4 text-right">Durum</th>
+                  <th class="py-3 px-4">Sıra</th><th class="py-3 px-4">Paket ID</th><th class="py-3 px-4">Yük Açıklaması</th><th class="py-3 px-4">Ağırlık</th><th class="py-3 px-4">Çıkış → Varış</th><th class="py-3 px-4">Atanan Araç</th><th class="py-3 px-4">Tamamlanma Saati</th><th class="py-3 px-4 text-right">Durum</th>
                 </tr>
               </thead>
               <tbody id="completedPackagesTableBody"></tbody>
@@ -314,6 +314,11 @@
     let state = { hubs: [], couriers: [], packages: [], routes: [], logs: [], anomalies: [] };
 
     const COMPLETED_STATUS = "Teslimat süreci tamamlandı";
+    const STATUS_STEPS = ["Hazırlanıyor", "Yolda", "Teslim Edildi", COMPLETED_STATUS];
+
+    // Tamamlanan teslimatları geri dönmeyecek şekilde mühürleyen kayıtlar
+    const completedRecordsMap = new Map();
+    const lockedCompletedIds = new Set();
 
     const VEHICLE_OPTIONS = [
       "Tır (40ft Konteyner)",
@@ -343,10 +348,39 @@
       "Kurye Motosikleti"
     ];
 
-    function formatTimeNow() {
-      const d = new Date();
+    const INITIAL_8_AVAILABLE_COURIERS = [
+      { id: "CUR-11", name: "Ahmet Yılmaz", vehicle: "Tır (40ft Konteyner)", capacity: 18000, status: "Müsait", hub_id: "HUB-IST" },
+      { id: "CUR-12", name: "Mehmet Demir", vehicle: "Kamyonet (Frigorifik)", capacity: 3200, status: "Müsait", hub_id: "HUB-IZM" },
+      { id: "CUR-13", name: "Ayşe Kaya", vehicle: "Panelvan Express", capacity: 1200, status: "Müsait", hub_id: "HUB-ANK" },
+      { id: "CUR-14", name: "Burak Öztürk", vehicle: "Ağır Nakliye Tırı", capacity: 22000, status: "Müsait", hub_id: "HUB-MRS" },
+      { id: "CUR-15", name: "Zeynep Arslan", vehicle: "Tenteli Lojistik Tırı", capacity: 16000, status: "Müsait", hub_id: "HUB-IST" },
+      { id: "CUR-16", name: "Emre Şahin", vehicle: "Kamyon (10 Teker)", capacity: 9500, status: "Müsait", hub_id: "HUB-IZM" },
+      { id: "CUR-17", name: "Selin Yıldız", vehicle: "Panelvan (Uzun Şasi)", capacity: 2400, status: "Müsait", hub_id: "HUB-ANK" },
+      { id: "CUR-18", name: "Caner Koç", vehicle: "Elektrikli Şehir İçi Kargo Aracı", capacity: 1500, status: "Müsait", hub_id: "HUB-MRS" }
+    ];
+
+    const AUTO_CARGO_POOL = [
+      { description: "İhracat Tekstil Konteyneri", weight: 420.0 },
+      { description: "Soğuk Zincir Gıda Sevkiyatı", weight: 185.0 },
+      { description: "Otomotiv Yan Sanayi Paleti", weight: 610.0 },
+      { description: "Elektronik Donanım Kolisi", weight: 95.0 },
+      { description: "Medikal Sarf Malzeme Yükü", weight: 130.0 },
+      { description: "Endüstriyel Hammadde Çuvalı", weight: 540.0 }
+    ];
+
+    function formatTimeNow(offsetSeconds = 0) {
+      const d = new Date(Date.now() + offsetSeconds * 1000);
       const pad = n => String(n).padStart(2, '0');
       return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function ensureEightAvailableCouriers() {
+      if (!Array.isArray(state.couriers)) state.couriers = [];
+      for (const template of INITIAL_8_AVAILABLE_COURIERS) {
+        if (!state.couriers.some(c => c.id === template.id)) {
+          state.couriers.push({ ...template });
+        }
+      }
     }
 
     function generateLocalFallback() {
@@ -356,12 +390,7 @@
         { id: "HUB-ANK", name: "Ankara Anadolu Lojistik Üssü", city: "Ankara", capacity: 420, current_load: 255, role: "İç Anadolu Konsolidasyon" },
         { id: "HUB-MRS", name: "Mersin Akdeniz Konteyner Hub", city: "Mersin", capacity: 550, current_load: 390, role: "Akdeniz Liman Hub" }
       ];
-      const couriers = [
-        { id: "CUR-11", name: "Ahmet Yılmaz", vehicle: "Tır (40ft Konteyner)", capacity: 18000, status: "Görevde", hub_id: "HUB-IST" },
-        { id: "CUR-12", name: "Mehmet Demir", vehicle: "Kamyonet (Frigorifik)", capacity: 3200, status: "Müsait", hub_id: "HUB-IZM" },
-        { id: "CUR-13", name: "Ayşe Kaya", vehicle: "Panelvan Express", capacity: 1200, status: "Görevde", hub_id: "HUB-ANK" },
-        { id: "CUR-14", name: "Burak Öztürk", vehicle: "Ağır Nakliye Tırı", capacity: 22000, status: "Müsait", hub_id: "HUB-MRS" }
-      ];
+      const couriers = INITIAL_8_AVAILABLE_COURIERS.map(c => ({ ...c }));
       const routes = [
         { id: "RT-101", origin_hub: "HUB-IST", destination_hub: "HUB-ANK", distance_km: 450, estimated_hours: 5.8, corridor: "İstanbul – Ankara Koridoru" },
         { id: "RT-102", origin_hub: "HUB-IST", destination_hub: "HUB-IZM", distance_km: 480, estimated_hours: 6.1, corridor: "İstanbul – İzmir Hattı" },
@@ -375,9 +404,7 @@
         { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Endüstriyel Elektronik Yük", weight: 88.5, origin_hub: "HUB-MRS", destination_hub: "HUB-IZM", courier_id: "CUR-13", status: "Yolda" }
       ];
       const logs = [
-        { time: "07.12.2026 00:18", level: "INFO", message: "[Sistem] Örnek filo, hub ve sevkiyat verileri yüklendi." },
-        { time: "07.12.2026 00:12", level: "SUCCESS", message: "[Köprü Geçişi] RT-101 hattındaki tır geçişi onaylandı." },
-        { time: "07.12.2026 00:05", level: "WARNING", message: "[Kapasite] HUB-MRS rıhtım sahası %71 dolulukta." }
+        { time: formatTimeNow(), level: "INFO", message: "[Sistem] 8 müsait araç ve örnek sevkiyat verileri yüklendi." }
       ];
       const anomalies = [
         { id: "ANM-204", type: "Hub Doluluk Uyarısı", entity: "HUB-MRS", description: "Mersin Liman Hub doluluk oranı %71 seviyesinde." },
@@ -407,16 +434,45 @@
       active.classList.add('border-navy-900', 'dark:border-white', 'text-navy-900', 'dark:text-white');
     }
 
+    function applyLockedCompletedState() {
+      state.packages = state.packages.map(p => {
+        if (lockedCompletedIds.has(p.id) || p.status === COMPLETED_STATUS) {
+          lockedCompletedIds.add(p.id);
+          const existing = completedRecordsMap.get(p.id);
+          const stamped = {
+            ...(existing || p),
+            status: COMPLETED_STATUS,
+            completed_at: (existing && existing.completed_at) || p.completed_at || formatTimeNow(),
+            completed_timestamp: (existing && existing.completed_timestamp) || p.completed_timestamp || Date.now()
+          };
+          completedRecordsMap.set(p.id, stamped);
+          return stamped;
+        }
+        return p;
+      });
+
+      for (const [id, rec] of completedRecordsMap.entries()) {
+        if (!state.packages.some(p => p.id === id)) {
+          state.packages.push(rec);
+        }
+      }
+    }
+
     function syncCouriersWithPackages() {
+      ensureEightAvailableCouriers();
       state.couriers.forEach(c => {
         const hasActivePackage = state.packages.some(
-          p => p.courier_id === c.id && p.status !== COMPLETED_STATUS
+          p => p.courier_id === c.id && p.status !== COMPLETED_STATUS && !lockedCompletedIds.has(p.id)
         );
         c.status = hasActivePackage ? "Görevde" : "Müsait";
       });
     }
 
     async function loadState(fresh = false) {
+      if (fresh) {
+        completedRecordsMap.clear();
+        lockedCompletedIds.clear();
+      }
       try {
         const res = await fetch(fresh ? '/api/state?fresh=1' : '/api/state');
         if (!res.ok) throw new Error("API yanıt vermedi");
@@ -426,6 +482,7 @@
       } catch (err) {
         state = generateLocalFallback();
       }
+      applyLockedCompletedState();
       syncCouriersWithPackages();
       renderAll();
       if (fresh) showToast("Yeni örnek senaryo yüklendi.");
@@ -433,7 +490,7 @@
 
     function getCourierAssignedWeight(courierId) {
       return state.packages
-        .filter(p => p.courier_id === courierId && p.status !== COMPLETED_STATUS)
+        .filter(p => p.courier_id === courierId && p.status !== COMPLETED_STATUS && !lockedCompletedIds.has(p.id))
         .reduce((sum, p) => sum + (parseFloat(p.weight) || 0), 0);
     }
 
@@ -442,6 +499,57 @@
       const cap = parseFloat(courier.capacity) || 0;
       const used = getCourierAssignedWeight(courier.id);
       return courier.status === "Müsait" && (used + weight) <= cap;
+    }
+
+    function pickDifferentAvailableCourier(excludeCourierId, weight = 50) {
+      const candidates = state.couriers.filter(
+        c => c.id !== excludeCourierId && isCourierAvailableForWeight(c, weight)
+      );
+      if (candidates.length === 0) return null;
+      return candidates[Math.floor(Math.random() * candidates.length)].id;
+    }
+
+    function spawnReplacementDeliveries(completedPkg) {
+      const count = Math.floor(1 + Math.random() * 3); // 1, 2 veya 3 yeni teslimat
+      const createdIds = [];
+
+      for (let i = 0; i < count; i++) {
+        const cargo = AUTO_CARGO_POOL[Math.floor(Math.random() * AUTO_CARGO_POOL.length)];
+        const assignedCourier = pickDifferentAvailableCourier(completedPkg.courier_id, cargo.weight);
+        if (!assignedCourier) break;
+
+        let originHub = "HUB-IST";
+        let destHub = "HUB-ANK";
+        if (state.hubs.length >= 2) {
+          const idx1 = Math.floor(Math.random() * state.hubs.length);
+          let idx2 = Math.floor(Math.random() * state.hubs.length);
+          if (idx2 === idx1) idx2 = (idx1 + 1) % state.hubs.length;
+          originHub = state.hubs[idx1].id;
+          destHub = state.hubs[idx2].id;
+        }
+
+        const newId = "PKG-" + Math.floor(4000 + Math.random() * 5900);
+        const newPkg = {
+          id: newId,
+          description: cargo.description,
+          weight: cargo.weight,
+          origin_hub: originHub,
+          destination_hub: destHub,
+          courier_id: assignedCourier,
+          status: "Yolda"
+        };
+        state.packages.unshift(newPkg);
+        createdIds.push(`${newId} (${assignedCourier})`);
+        syncCouriersWithPackages();
+      }
+
+      if (createdIds.length > 0) {
+        state.logs.unshift({
+          time: formatTimeNow(),
+          level: "INFO",
+          message: `[Yeni Sevkiyat] ${completedPkg.id} tamamlandıktan sonra farklı araçlarla ${createdIds.length} yeni teslimat yola çıktı: ${createdIds.join(", ")}.`
+        });
+      }
     }
 
     function validateCourierAndCapacity(selectedCourierId, weight) {
@@ -469,20 +577,24 @@
       }
 
       if (courier.status && courier.status !== "Müsait") {
-        return { ok: false, message: `Bu araç şu an başka teslimatta görevde (${courier.name} — ${courier.vehicle}). Başka bir araç seçin veya teslimatı tamamlayın.` };
+        return { ok: false, message: `Bu araç şu an başka teslimatta görevde (${courier.name} — ${courier.vehicle}). Boşa çıkınca veya farklı bir araç seçince deneyin.` };
       }
 
       return { ok: true, assignedCourierId: courier.id };
     }
 
     function renderAll() {
+      applyLockedCompletedState();
       syncCouriersWithPackages();
 
-      const activePackages = state.packages.filter(p => p.status !== COMPLETED_STATUS);
+      const activePackages = state.packages.filter(
+        p => p.status !== COMPLETED_STATUS && !lockedCompletedIds.has(p.id)
+      );
       const completedPackages = state.packages
-        .filter(p => p.status === COMPLETED_STATUS)
+        .filter(p => p.status === COMPLETED_STATUS || lockedCompletedIds.has(p.id))
         .map((p, idx) => ({
           ...p,
+          status: COMPLETED_STATUS,
           completed_at: p.completed_at || formatTimeNow(),
           completed_timestamp: p.completed_timestamp || (Date.now() + idx)
         }))
@@ -512,11 +624,11 @@
         if (document.getElementById('routeOrigin').value === document.getElementById('routeDest').value) document.getElementById('routeDest').selectedIndex = 1;
       }
 
-      // Boşa çıkan / müsait olan araçlar otomatik opsiyon listesinde yer alır
+      // Müsait araçlar menüsü (8 başlangıç aracı + teslimat bitince boşa çıkan araçlar)
       const availableCouriers = state.couriers.filter(c => c.status === "Müsait");
       const prevCourier = document.getElementById('pkgCourier').value;
       document.getElementById('pkgCourier').innerHTML =
-        `<option value="">Araç Seçin (${availableCouriers.length} Müsait)</option>` +
+        `<option value="">Müsait Araç Seçin (${availableCouriers.length} Araç)</option>` +
         availableCouriers.map(c => {
           const used = getCourierAssignedWeight(c.id);
           return `<option value="${c.id}">${c.id} — ${c.name} · ${c.vehicle} (${used.toFixed(0)}/${c.capacity} kg)</option>`;
@@ -534,7 +646,11 @@
           <td class="py-3 px-4">${p.weight} kg</td>
           <td class="py-3 px-4 font-mono text-xs">${p.origin_hub} → ${p.destination_hub}</td>
           <td class="py-3 px-4 font-mono text-xs">${p.courier_id}</td>
-          <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-500/15 dark:bg-white/15">${p.status}</span></td>
+          <td class="py-3 px-4">
+            <select onchange="setPkgStatus('${p.id}', this.value)" class="px-2.5 py-1 rounded-lg border border-navy-900/20 dark:border-sky-300/30 text-xs font-semibold cursor-pointer">
+              ${STATUS_STEPS.map(st => `<option value="${st}" ${p.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
+          </td>
           <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
             <button onclick="cyclePkgStatus('${p.id}')" class="px-3 py-1 rounded-lg border border-navy-900/20 dark:border-white/30 text-xs font-semibold hover:bg-navy-900 hover:text-white dark:hover:bg-white dark:hover:text-navy-950 cursor-pointer">Durum İlerlet</button>
             <button onclick="deleteItem('packages', '${p.id}')" class="px-2.5 py-1 rounded-lg border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold hover:bg-red-600 hover:text-white cursor-pointer">Sil</button>
@@ -542,9 +658,10 @@
         </tr>`).join('');
 
       document.getElementById('completedPackagesTableBody').innerHTML = completedPackages.length === 0
-        ? `<tr><td colspan="7" class="py-5 px-4 text-center text-xs text-emerald-800/80 dark:text-emerald-200/75">Henüz tamamlanan teslimat kaydı bulunmuyor.</td></tr>`
-        : completedPackages.map(p => `
+        ? `<tr><td colspan="8" class="py-5 px-4 text-center text-xs text-emerald-800/80 dark:text-emerald-200/75">Henüz tamamlanan teslimat kaydı bulunmuyor.</td></tr>`
+        : completedPackages.map((p, index) => `
         <tr class="border-b border-emerald-500/15 bg-emerald-500/5">
+          <td class="py-3 px-4 font-mono font-bold text-emerald-900 dark:text-emerald-200">#${index + 1}</td>
           <td class="py-3 px-4 font-mono font-semibold">${p.id}</td>
           <td class="py-3 px-4 font-medium">${p.description || 'Standart Kargo'}</td>
           <td class="py-3 px-4">${p.weight} kg</td>
@@ -622,62 +739,65 @@
         </div>`).join('');
     }
 
-    async function cyclePkgStatus(id) {
-      const order = ["Hazırlanıyor", "Yolda", "Teslim Edildi", COMPLETED_STATUS];
+    async function setPkgStatus(id, targetStatus) {
+      if (!STATUS_STEPS.includes(targetStatus)) return;
       const pkg = state.packages.find(p => p.id === id);
-      if (!pkg || pkg.status === COMPLETED_STATUS) {
-        return showToast("Bu teslimat zaten tamamlandı.", true);
+      if (!pkg || pkg.status === COMPLETED_STATUS || lockedCompletedIds.has(id)) {
+        return showToast("Bu teslimat tamamlandı, üzerinde işlem yapılamaz.", true);
       }
 
-      const nextIdx = Math.min(order.length - 1, order.indexOf(pkg.status) + 1);
-      const nextStatus = order[nextIdx];
       const nowTime = formatTimeNow();
       const nowTs = Date.now();
+      const isFinishing = targetStatus === COMPLETED_STATUS;
 
       try {
-        const res = await fetch(`/api/packages/${id}/status`, {
+        await fetch(`/api/packages/${id}/status`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: nextStatus, completed_at: nowTime, completed_timestamp: nowTs })
+          body: JSON.stringify({
+            status: targetStatus,
+            completed_at: isFinishing ? nowTime : null,
+            completed_timestamp: isFinishing ? nowTs : null
+          })
         });
-        if (res.ok) {
-          await loadState(false);
-          const refreshed = state.packages.find(p => p.id === id);
-          if (refreshed) {
-            refreshed.status = nextStatus;
-            if (nextStatus === COMPLETED_STATUS) {
-              refreshed.completed_at = refreshed.completed_at || nowTime;
-              refreshed.completed_timestamp = refreshed.completed_timestamp || nowTs;
-            }
-          }
-          renderAll();
-          return showToast(
-            nextStatus === COMPLETED_STATUS
-              ? `${id} tamamlandı (${nowTime}). ${pkg.courier_id} boşa çıktı.`
-              : `${id} → ${nextStatus}`
-          );
-        }
       } catch (_) {}
 
-      pkg.status = nextStatus;
-      if (nextStatus === COMPLETED_STATUS) {
+      pkg.status = targetStatus;
+      if (isFinishing) {
         pkg.completed_at = nowTime;
         pkg.completed_timestamp = nowTs;
+        lockedCompletedIds.add(id);
+        completedRecordsMap.set(id, { ...pkg });
+        syncCouriersWithPackages();
         state.logs.unshift({
           time: nowTime,
           level: "SUCCESS",
-          message: `[Teslimat Tamamlandı] ${id} (${nowTime}) tamamlandı; ${pkg.courier_id} aracı boşa çıkarıldı.`
+          message: `[Tamamlandı] ${id} (${nowTime}) tamamlandı; ${pkg.courier_id} aracı müsait araçlara eklendi.`
         });
-        showToast(`${id} tamamlandı (${nowTime}). ${pkg.courier_id} opsiyonlara eklendi.`);
+        spawnReplacementDeliveries(pkg);
+        showToast(`${id} tamamlandı (${nowTime}). ${pkg.courier_id} müsait araçlara eklendi.`);
       } else {
-        state.logs.unshift({ time: nowTime, level: "INFO", message: `[Durum] ${id} → ${nextStatus}` });
-        showToast(`${id} → ${nextStatus}`);
+        state.logs.unshift({ time: nowTime, level: "INFO", message: `[Durum] ${id} → ${targetStatus}` });
+        showToast(`${id} → ${targetStatus}`);
       }
+
       renderAll();
+    }
+
+    async function cyclePkgStatus(id) {
+      const pkg = state.packages.find(p => p.id === id);
+      if (!pkg || pkg.status === COMPLETED_STATUS || lockedCompletedIds.has(id)) {
+        return showToast("Bu teslimat tamamlandı, üzerinde işlem yapılamaz.", true);
+      }
+      const nextIdx = Math.min(STATUS_STEPS.length - 1, STATUS_STEPS.indexOf(pkg.status) + 1);
+      await setPkgStatus(id, STATUS_STEPS[nextIdx]);
     }
 
     async function deleteItem(type, id) {
       if (type === 'packages') {
+        if (lockedCompletedIds.has(id)) {
+          return showToast("Tamamlanan teslimat kaydı silinemez.", true);
+        }
         const pkg = state.packages.find(item => item.id === id);
         if (pkg && pkg.status === COMPLETED_STATUS) {
           return showToast("Tamamlanan teslimat kaydı silinemez.", true);
@@ -686,8 +806,9 @@
       try {
         const res = await fetch(`/api/${type}/${id}`, { method: 'DELETE' });
         if (res.ok) {
-          showToast(`${id} silindi.`);
-          return loadState(false);
+          state[type] = state[type].filter(item => item.id !== id);
+          renderAll();
+          return showToast(`${id} silindi.`);
         }
       } catch (_) {}
       state[type] = state[type].filter(item => item.id !== id);
@@ -719,12 +840,14 @@
         const res = await fetch('/api/packages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         if (res.ok) {
           const created = await res.json();
-          await loadState(false);
-          if (created && created.id && !state.packages.some(p => p.id === created.id)) {
-            state.packages.unshift({ ...created, status: "Hazırlanıyor" });
-            renderAll();
-          }
+          const newItem = {
+            ...(created && created.id ? created : { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), ...payload }),
+            status: "Hazırlanıyor"
+          };
+          state.packages.unshift(newItem);
+          state.logs.unshift({ time: formatTimeNow(), level: "SUCCESS", message: `[Paket] ${payload.description} (${payload.courier_id}) eklendi.` });
           e.target.reset();
+          renderAll();
           return showToast(`Paket eklendi (${payload.courier_id}).`);
         }
       } catch (_) {}
