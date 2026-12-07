@@ -23,16 +23,9 @@
       border-color: rgba(125, 211, 252, 0.22) !important;
       color: #f8fafc !important;
     }
-    html.dark header h1 {
-      color: #ffffff !important;
-    }
-    html.dark header p {
-      color: rgba(186, 230, 253, 0.78) !important;
-    }
-    html.dark header button#themeToggle {
-      background-color: #ffffff !important;
-      color: #060e1a !important;
-    }
+    html.dark header h1 { color: #ffffff !important; }
+    html.dark header p { color: rgba(186, 230, 253, 0.78) !important; }
+    html.dark header button#themeToggle { background-color: #ffffff !important; color: #060e1a !important; }
     html.dark header button:not(#themeToggle):not(.tab-btn) {
       background-color: #10243e !important;
       color: #e0f2fe !important;
@@ -55,13 +48,21 @@
       color: rgba(186, 230, 253, 0.72) !important;
       border-bottom: 2px solid transparent !important;
     }
-    html.dark header nav button.tab-btn:hover {
-      color: #ffffff !important;
-    }
+    html.dark header nav button.tab-btn:hover { color: #ffffff !important; }
     html.dark header select {
       background-color: #10243e !important;
       color: #ffffff !important;
       border-color: rgba(125, 211, 252, 0.3) !important;
+    }
+    /* Kurye Müsait/Görevde pencerelerinde her temada net siyah yazı */
+    .courier-panel-light,
+    .courier-panel-light h3,
+    .courier-panel-light td,
+    .courier-panel-light span {
+      color: #060E1A !important;
+    }
+    .courier-panel-light thead th {
+      color: #060E1A !important;
     }
     body { overflow-x: hidden; }
     #oceanCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: auto; }
@@ -197,7 +198,7 @@
       <section id="view-hubs" class="tab-view hidden space-y-5">
         <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
           <span class="font-bold uppercase text-sky-700 dark:text-sky-300">İşlev Rehberi (Hub Merkezleri):</span>
-          Ana lojistik üslerini yönetir. Yeni Hub eklendiğinde tüm seçim listelerine anında yansır ve tamamlanan teslimat kapasitesi kullanılan kapasiteye eklenir.
+          Ana lojistik üslerini yönetir. Yeni Hub eklendiğinde tüm seçim listelerine anında yansır; aktif ve tamamlanan kargo ağırlıkları kullanılan kapasiteye dahil edilir.
         </div>
         <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
           <h2 class="font-display text-base font-bold mb-3">Yeni Hub Merkezi Ekle</h2>
@@ -228,7 +229,7 @@
       <section id="view-couriers" class="tab-view hidden space-y-5">
         <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
           <span class="font-bold uppercase text-sky-700 dark:text-sky-300">İşlev Rehberi (Kurye &amp; Araçlar):</span>
-          25 farklı lojistik aracı seçeneği arasından filo personelini yönetir. Görevdeki kuryeler silinemez; atamalar yalnızca müsait kuryelere yapılır.
+          25 farklı lojistik aracı seçeneği arasından filo personelini yönetir. Görevdeki kuryeler silinemez ve aynı anda müsait olamaz; tüm kuryeler görevdeyse yeni kurye otomatik atanır.
         </div>
         <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
           <h2 class="font-display text-base font-bold mb-3">Yeni Kurye / Araç Ekle</h2>
@@ -242,18 +243,18 @@
           </form>
         </div>
 
-        <!-- Müsait ve Görevde İki Pencere -->
+        <!-- Müsait ve Görevde İki Pencere (Net Siyah Yazı) -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <!-- Müsait Kuryeler Penceresi -->
-          <div class="panel-card bg-emerald-50/80 dark:bg-navy-900/92 border border-emerald-500/30 rounded-xl shadow-sm overflow-hidden">
-            <div class="px-4 py-3 border-b border-emerald-500/25 flex items-center justify-between">
-              <h3 class="font-display text-sm font-bold text-emerald-900 dark:text-emerald-200">🟢 Müsait Kuryeler</h3>
-              <span id="availableCouriersCount" class="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/20 text-emerald-800 dark:text-emerald-200">0</span>
+          <div class="courier-panel-light panel-card bg-emerald-100/95 border border-emerald-500/40 rounded-xl shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-emerald-500/30 flex items-center justify-between bg-emerald-200/70">
+              <h3 class="font-display text-sm font-bold">🟢 Müsait Kuryeler</h3>
+              <span id="availableCouriersCount" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/25">0</span>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr class="border-b border-emerald-500/20 bg-emerald-100/60 dark:bg-navy-950/80 text-xs font-bold uppercase text-emerald-900 dark:text-emerald-200">
+                  <tr class="border-b border-emerald-500/25 bg-emerald-200/45 text-xs font-bold uppercase">
                     <th class="py-2.5 px-3">ID</th><th class="py-2.5 px-3">Kurye</th><th class="py-2.5 px-3">Araç</th><th class="py-2.5 px-3">Hub</th><th class="py-2.5 px-3 text-right">İşlem</th>
                   </tr>
                 </thead>
@@ -263,15 +264,15 @@
           </div>
 
           <!-- Görevde Kuryeler Penceresi -->
-          <div class="panel-card bg-amber-50/80 dark:bg-navy-900/92 border border-amber-500/35 rounded-xl shadow-sm overflow-hidden">
-            <div class="px-4 py-3 border-b border-amber-500/25 flex items-center justify-between">
-              <h3 class="font-display text-sm font-bold text-amber-900 dark:text-amber-200">🟡 Görevde Kuryeler</h3>
-              <span id="busyCouriersCount" class="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-800 dark:text-amber-200">0</span>
+          <div class="courier-panel-light panel-card bg-amber-100/95 border border-amber-500/45 rounded-xl shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-amber-500/30 flex items-center justify-between bg-amber-200/70">
+              <h3 class="font-display text-sm font-bold">🟡 Görevde Kuryeler</h3>
+              <span id="busyCouriersCount" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/25">0</span>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr class="border-b border-amber-500/20 bg-amber-100/60 dark:bg-navy-950/80 text-xs font-bold uppercase text-amber-900 dark:text-amber-200">
+                  <tr class="border-b border-amber-500/25 bg-amber-200/45 text-xs font-bold uppercase">
                     <th class="py-2.5 px-3">ID</th><th class="py-2.5 px-3">Kurye</th><th class="py-2.5 px-3">Araç</th><th class="py-2.5 px-3">Hub</th><th class="py-2.5 px-3 text-right">İşlem</th>
                   </tr>
                 </thead>
@@ -286,15 +287,20 @@
       <section id="view-routes" class="tab-view hidden space-y-5">
         <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
           <span class="font-bold uppercase text-sky-700 dark:text-sky-300">İşlev Rehberi (Rotalar):</span>
-          İki Hub arasındaki mesafeyi (km) ve tahmini transit süresini (saat) tanımlar.
+          İki Hub arasındaki gerçekçi mesafeyi (km) ve ulaşım tipine göre (Kara Yolu ~80 km/s, Gemi ~35 km/s, Uçak ~750 km/s) transit süresini hesaplar.
         </div>
         <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
           <h2 class="font-display text-base font-bold mb-3">Yeni Rota Tanımla</h2>
-          <form id="routeForm" class="grid grid-cols-1 sm:grid-cols-5 gap-3">
-            <select id="routeOrigin" required class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 text-sm cursor-pointer"></select>
-            <select id="routeDest" required class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 text-sm cursor-pointer"></select>
-            <input id="routeDistance" type="number" step="0.1" min="1" required placeholder="Mesafe (km)" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
-            <input id="routeHours" type="number" step="0.1" min="0.5" required placeholder="Süre (saat)" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
+          <form id="routeForm" class="grid grid-cols-1 sm:grid-cols-6 gap-3">
+            <select id="routeOrigin" required onchange="autoFillRouteMetrics()" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 text-sm cursor-pointer"></select>
+            <select id="routeDest" required onchange="autoFillRouteMetrics()" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 text-sm cursor-pointer"></select>
+            <select id="routeMode" onchange="autoFillRouteMetrics()" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 text-sm cursor-pointer">
+              <option value="Kara Yolu">🚛 Kara Yolu</option>
+              <option value="Deniz Yolu (Gemi)">🚢 Deniz Yolu (Gemi)</option>
+              <option value="Hava Yolu (Uçak)">✈️ Hava Yolu (Uçak)</option>
+            </select>
+            <input id="routeDistance" type="number" step="1" min="1" required oninput="updateRouteHoursFromInput()" placeholder="Mesafe (km)" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
+            <input id="routeHours" type="number" step="0.1" min="0.2" required placeholder="Süre (saat)" class="px-3 py-2 rounded-lg border border-navy-900/20 dark:border-sky-300/30 bg-white dark:bg-navy-950 text-sm" />
             <button type="submit" class="px-4 py-2 rounded-lg bg-navy-900 dark:bg-white text-white dark:text-navy-950 text-sm font-semibold cursor-pointer">+ Rota Ekle</button>
           </form>
         </div>
@@ -303,7 +309,7 @@
             <table class="w-full text-left border-collapse text-sm">
               <thead>
                 <tr class="border-b border-navy-900/10 dark:border-sky-300/20 bg-slate-100/80 dark:bg-navy-950/80 text-xs font-bold uppercase text-slate-600 dark:text-sky-200">
-                  <th class="py-3 px-4">Rota ID</th><th class="py-3 px-4">Başlangıç</th><th class="py-3 px-4">Varış</th><th class="py-3 px-4">Koridor</th><th class="py-3 px-4">Mesafe</th><th class="py-3 px-4">Süre</th><th class="py-3 px-4 text-right">İşlem</th>
+                  <th class="py-3 px-4">Rota ID</th><th class="py-3 px-4">Başlangıç</th><th class="py-3 px-4">Varış</th><th class="py-3 px-4">Koridor</th><th class="py-3 px-4">Ulaşım Tipi</th><th class="py-3 px-4">Mesafe</th><th class="py-3 px-4">Süre</th><th class="py-3 px-4 text-right">İşlem</th>
                 </tr>
               </thead>
               <tbody id="routesTableBody"></tbody>
@@ -346,9 +352,78 @@
 
     const completedRecordsMap = new Map();
     const lockedCompletedIds = new Set();
-    const explicitlyReleasedCouriers = new Set();
     const hubCompletedLoadMap = new Map();
     let newCourierSeq = 30;
+
+    // Gerçekçi şehirler arası mesafe tablosu (km)
+    const REAL_DISTANCES = {
+      "HUB-IST|HUB-KCO": 105,
+      "HUB-IST|HUB-ANK": 450,
+      "HUB-IST|HUB-IZM": 480,
+      "HUB-IST|HUB-ANT": 700,
+      "HUB-IST|HUB-MRS": 935,
+      "HUB-KCO|HUB-ANK": 345,
+      "HUB-KCO|HUB-IZM": 410,
+      "HUB-KCO|HUB-ANT": 620,
+      "HUB-KCO|HUB-MRS": 830,
+      "HUB-ANK|HUB-IZM": 590,
+      "HUB-ANK|HUB-ANT": 480,
+      "HUB-ANK|HUB-MRS": 490,
+      "HUB-IZM|HUB-ANT": 455,
+      "HUB-IZM|HUB-MRS": 890,
+      "HUB-ANT|HUB-MRS": 485
+    };
+
+    function getRealisticDistance(originId, destId) {
+      if (originId === destId) return 0;
+      const k1 = `${originId}|${destId}`;
+      const k2 = `${destId}|${originId}`;
+      if (REAL_DISTANCES[k1]) return REAL_DISTANCES[k1];
+      if (REAL_DISTANCES[k2]) return REAL_DISTANCES[k2];
+      return 520;
+    }
+
+    function calculateRealisticHours(distanceKm, mode = "Kara Yolu") {
+      const dist = Math.max(1, parseFloat(distanceKm) || 100);
+      if (mode.includes("Uçak") || mode.includes("Hava")) {
+        return Math.round((0.5 + dist / 750) * 10) / 10;
+      }
+      if (mode.includes("Gemi") || mode.includes("Deniz")) {
+        return Math.round((dist / 35) * 10) / 10;
+      }
+      return Math.round((dist / 80) * 10) / 10;
+    }
+
+    function normalizeRoutesRealistic() {
+      if (!Array.isArray(state.routes)) return;
+      state.routes = state.routes.map(r => {
+        const mode = r.mode || (r.corridor && r.corridor.toLowerCase().includes("deniz") ? "Deniz Yolu (Gemi)" : "Kara Yolu");
+        const realDist = getRealisticDistance(r.origin_hub, r.destination_hub);
+        const dist = (REAL_DISTANCES[`${r.origin_hub}|${r.destination_hub}`] || REAL_DISTANCES[`${r.destination_hub}|${r.origin_hub}`])
+          ? realDist
+          : (parseFloat(r.distance_km) || realDist);
+        const hours = calculateRealisticHours(dist, mode);
+        return { ...r, mode, distance_km: dist, estimated_hours: hours };
+      });
+    }
+
+    function autoFillRouteMetrics() {
+      const origin = document.getElementById('routeOrigin').value;
+      const dest = document.getElementById('routeDest').value;
+      const mode = document.getElementById('routeMode').value;
+      if (!origin || !dest || origin === dest) return;
+      const dist = getRealisticDistance(origin, dest);
+      document.getElementById('routeDistance').value = dist;
+      document.getElementById('routeHours').value = calculateRealisticHours(dist, mode);
+    }
+
+    function updateRouteHoursFromInput() {
+      const dist = parseFloat(document.getElementById('routeDistance').value);
+      const mode = document.getElementById('routeMode').value;
+      if (dist > 0) {
+        document.getElementById('routeHours').value = calculateRealisticHours(dist, mode);
+      }
+    }
 
     const NEW_COURIER_NAMES = [
       "Mert Karahan", "Elif Sönmez", "Oğuzhan Demirci", "Büşra Aksoy",
@@ -398,26 +473,33 @@
 
     function ensureFleetCouriers() {
       if (!Array.isArray(state.couriers)) state.couriers = [];
+      // Tekrarlayan ID'leri temizle
+      const uniqueMap = new Map();
+      state.couriers.forEach(c => {
+        if (c && c.id && !uniqueMap.has(c.id)) uniqueMap.set(c.id, c);
+      });
       for (const template of INITIAL_FLEET_COURIERS) {
-        if (!state.couriers.some(c => c.id === template.id)) {
-          state.couriers.push({ ...template });
+        if (!uniqueMap.has(template.id)) {
+          uniqueMap.set(template.id, { ...template });
         }
       }
+      state.couriers = Array.from(uniqueMap.values());
     }
 
     function generateLocalFallback() {
       const hubs = [
-        { id: "HUB-IST", name: "İstanbul Ambarlı Liman & Dağıtım", city: "İstanbul", capacity: 650, current_load: 430, role: "Ana Deniz & Kara Aktarma" },
-        { id: "HUB-IZM", name: "İzmir Alsancak Deniz Hub", city: "İzmir", capacity: 480, current_load: 310, role: "Ege İhracat Terminali" },
-        { id: "HUB-ANK", name: "Ankara Anadolu Lojistik Üssü", city: "Ankara", capacity: 420, current_load: 255, role: "İç Anadolu Konsolidasyon" },
-        { id: "HUB-MRS", name: "Mersin Akdeniz Konteyner Hub", city: "Mersin", capacity: 550, current_load: 390, role: "Akdeniz Liman Hub" }
+        { id: "HUB-IST", name: "İstanbul Ambarlı Liman & Dağıtım", city: "İstanbul", capacity: 650, current_load: 244, role: "Ana Deniz & Kara Aktarma" },
+        { id: "HUB-KCO", name: "Kocaeli Körfez Aktarma Merkezi", city: "Kocaeli", capacity: 500, current_load: 269, role: "Sanayi & Ağır Yük Aktarma" },
+        { id: "HUB-IZM", name: "İzmir Alsancak Deniz Hub", city: "İzmir", capacity: 480, current_load: 227, role: "Ege İhracat Terminali" },
+        { id: "HUB-ANK", name: "Ankara Anadolu Lojistik Üssü", city: "Ankara", capacity: 420, current_load: 138, role: "İç Anadolu Konsolidasyon" },
+        { id: "HUB-MRS", name: "Mersin Akdeniz Konteyner Hub", city: "Mersin", capacity: 550, current_load: 255, role: "Akdeniz Liman Hub" }
       ];
       const couriers = INITIAL_FLEET_COURIERS.map(c => ({ ...c }));
       const routes = [
-        { id: "RT-101", origin_hub: "HUB-IST", destination_hub: "HUB-ANK", distance_km: 450, estimated_hours: 5.8, corridor: "İstanbul – Ankara Koridoru" },
-        { id: "RT-102", origin_hub: "HUB-IST", destination_hub: "HUB-IZM", distance_km: 480, estimated_hours: 6.1, corridor: "İstanbul – İzmir Hattı" },
-        { id: "RT-103", origin_hub: "HUB-ANK", destination_hub: "HUB-MRS", distance_km: 490, estimated_hours: 6.4, corridor: "Ankara – Mersin Liman Hattı" },
-        { id: "RT-104", origin_hub: "HUB-IZM", destination_hub: "HUB-MRS", distance_km: 890, estimated_hours: 11.2, corridor: "Ege – Akdeniz Koridoru" }
+        { id: "RT-101", origin_hub: "HUB-KCO", destination_hub: "HUB-IST", mode: "Kara Yolu", distance_km: 105, estimated_hours: 1.3, corridor: "Kocaeli – İstanbul Koridoru" },
+        { id: "RT-102", origin_hub: "HUB-IST", destination_hub: "HUB-IZM", mode: "Deniz Yolu (Gemi)", distance_km: 480, estimated_hours: 13.7, corridor: "İstanbul – İzmir Deniz Hattı" },
+        { id: "RT-103", origin_hub: "HUB-KCO", destination_hub: "HUB-ANK", mode: "Kara Yolu", distance_km: 345, estimated_hours: 4.3, corridor: "Kocaeli – Ankara Koridoru" },
+        { id: "RT-104", origin_hub: "HUB-IST", destination_hub: "HUB-MRS", mode: "Hava Yolu (Uçak)", distance_km: 935, estimated_hours: 1.7, corridor: "İstanbul – Mersin Hava Kargo" }
       ];
       const packages = [
         { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Tekstil & Hazır Giyim Paleti", weight: 145.5, origin_hub: "HUB-IST", destination_hub: "HUB-ANK", courier_id: "CUR-11", status: "Yolda" },
@@ -426,11 +508,11 @@
         { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Endüstriyel Elektronik Yük", weight: 88.5, origin_hub: "HUB-MRS", destination_hub: "HUB-IZM", courier_id: "CUR-13", status: "Yolda" }
       ];
       const logs = [
-        { time: formatTimeNow(), level: "INFO", message: "[Sistem] Filo ve örnek sevkiyat verileri yüklendi." }
+        { time: formatTimeNow(), level: "INFO", message: "[Sistem] Filo, gerçekçi rotalar ve örnek sevkiyat verileri yüklendi." }
       ];
       const anomalies = [
-        { id: "ANM-204", type: "Hub Doluluk Uyarısı", entity: "HUB-MRS", description: "Mersin Liman Hub doluluk oranı %71 seviyesinde." },
-        { id: "ANM-318", type: "Köprü Trafik Sapması", entity: "RT-101", description: "Boğaz geçişinde ağır vasıta yoğunluğu (+20 dk)." },
+        { id: "ANM-204", type: "Hub Doluluk Uyarısı", entity: "HUB-MRS", description: "Mersin Liman Hub doluluk oranı takipte." },
+        { id: "ANM-318", type: "Köprü Trafik Sapması", entity: "RT-101", description: "Boğaz geçişinde ağır vasıta yoğunluğu (+15 dk)." },
         { id: "ANM-412", type: "Deniz Dalga Optimizasyonu", entity: "HUB-IST", description: "Ambarlı çıkışlı gemilerde hız dengelendi." }
       ];
       return { hubs, couriers, packages, routes, logs, anomalies };
@@ -456,10 +538,14 @@
       active.classList.add('border-navy-900', 'dark:border-white', 'text-navy-900', 'dark:text-white');
     }
 
+    // Hub kullanılan kapasitesi: mevcut yük + o Hub'a ait aktif sevkiyatlar + tamamlanan sevkiyatlar
     function getEffectiveHubLoad(hub) {
       const base = parseFloat(hub.current_load) || 0;
-      const added = hubCompletedLoadMap.get(hub.id) || 0;
-      return Math.round((base + added) * 10) / 10;
+      const activeWeight = state.packages
+        .filter(p => p.status !== COMPLETED_STATUS && !lockedCompletedIds.has(p.id) && (p.origin_hub === hub.id || p.destination_hub === hub.id))
+        .reduce((sum, p) => sum + (parseFloat(p.weight) || 0), 0);
+      const completedAdded = hubCompletedLoadMap.get(hub.id) || 0;
+      return Math.round((base + activeWeight + completedAdded) * 10) / 10;
     }
 
     function applyLockedCompletedState() {
@@ -492,23 +578,18 @@
         .reduce((sum, p) => sum + (parseFloat(p.weight) || 0), 0);
     }
 
+    // Görevde olan kurye kesinlikle müsait olamaz
     function syncCouriersWithPackages() {
       ensureFleetCouriers();
 
       const busyByActivePkg = new Set(
         state.packages
-          .filter(p => p.status !== COMPLETED_STATUS && !lockedCompletedIds.has(p.id))
+          .filter(p => p.status !== COMPLETED_STATUS && !lockedCompletedIds.has(p.id) && p.courier_id)
           .map(p => p.courier_id)
       );
 
       state.couriers.forEach(c => {
-        if (explicitlyReleasedCouriers.has(c.id)) {
-          c.status = "Müsait";
-        } else if (busyByActivePkg.has(c.id)) {
-          c.status = "Görevde";
-        } else {
-          c.status = "Müsait";
-        }
+        c.status = busyByActivePkg.has(c.id) ? "Görevde" : "Müsait";
       });
     }
 
@@ -516,7 +597,6 @@
       if (fresh) {
         completedRecordsMap.clear();
         lockedCompletedIds.clear();
-        explicitlyReleasedCouriers.clear();
         hubCompletedLoadMap.clear();
       }
       try {
@@ -528,9 +608,11 @@
       } catch (err) {
         state = generateLocalFallback();
       }
+      normalizeRoutesRealistic();
       applyLockedCompletedState();
       syncCouriersWithPackages();
       renderAll();
+      autoFillRouteMetrics();
       if (fresh) showToast("Yeni örnek senaryo yüklendi.");
     }
 
@@ -554,16 +636,16 @@
         hub_id: hubId || (state.hubs[0] ? state.hubs[0].id : "HUB-IST")
       };
       state.couriers.push(newCourier);
-      explicitlyReleasedCouriers.add(id);
       state.logs.unshift({
         time: formatTimeNow(),
         level: "INFO",
-        message: `[Yeni Kurye] Tüm kuryeler görevde olduğu için yeni kurye tanımlandı: ${id} — ${name} (${vehicle}).`
+        message: `[Yeni Kurye] Tüm kuryeler görevde olduğu için yeni kurye yaratıldı: ${id} — ${name} (${vehicle}).`
       });
       return newCourier;
     }
 
     function pickDifferentAvailableCourier(excludeCourierId, weight = 50, preferredHub = "HUB-IST") {
+      syncCouriersWithPackages();
       const candidates = state.couriers.filter(
         c => c.id !== excludeCourierId && isCourierAvailableForWeight(c, weight)
       );
@@ -608,7 +690,6 @@
           status: "Yolda"
         };
         state.packages.unshift(newPkg);
-        explicitlyReleasedCouriers.delete(assignedCourier);
         createdIds.push(`${newId} (${assignedCourier})`);
         syncCouriersWithPackages();
       }
@@ -623,6 +704,7 @@
     }
 
     function validateCourierAndCapacity(selectedCourierId, weight, hubId = "HUB-IST") {
+      syncCouriersWithPackages();
       if (!state.couriers || state.couriers.length === 0) {
         const created = createNewCourierWhenAllBusy(hubId, Math.ceil(weight * 2));
         return { ok: true, assignedCourierId: created.id };
@@ -711,7 +793,6 @@
         if (document.getElementById('routeOrigin').value === document.getElementById('routeDest').value) document.getElementById('routeDest').selectedIndex = 1;
       }
 
-      // Sadece müsait kuryeler seçilebilir
       const availableCouriers = state.couriers.filter(c => c.status === "Müsait");
       const busyCouriers = state.couriers.filter(c => c.status !== "Müsait");
       document.getElementById('availableCouriersCount').textContent = availableCouriers.length;
@@ -772,38 +853,36 @@
           <td class="py-3 px-4 font-medium">${h.name}</td>
           <td class="py-3 px-4">${h.city}</td>
           <td class="py-3 px-4 text-xs">${h.role || 'Aktarma'}</td>
-          <td class="py-3 px-4 font-mono text-xs">${effLoad} / ${h.capacity} kg</td>
+          <td class="py-3 px-4 font-mono text-xs font-semibold">${effLoad} / ${h.capacity} kg</td>
           <td class="py-3 px-4 text-right">
             <button onclick="deleteItem('hubs', '${h.id}')" class="px-2.5 py-1 rounded-lg border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold hover:bg-red-600 hover:text-white cursor-pointer">Sil</button>
           </td>
         </tr>`;
       }).join('');
 
-      // Müsait Kuryeler penceresi
       document.getElementById('availableCouriersTableBody').innerHTML = availableCouriers.length === 0
-        ? `<tr><td colspan="5" class="py-5 px-3 text-center text-xs text-slate-500 dark:text-sky-200/75">Müsait kurye bulunmuyor.</td></tr>`
+        ? `<tr><td colspan="5" class="py-5 px-3 text-center text-xs font-semibold">Müsait kurye bulunmuyor.</td></tr>`
         : availableCouriers.map(c => `
-        <tr class="border-b border-emerald-500/15">
-          <td class="py-2.5 px-3 font-mono font-semibold text-xs">${c.id}</td>
-          <td class="py-2.5 px-3 font-medium text-xs">${c.name}</td>
+        <tr class="border-b border-emerald-500/20">
+          <td class="py-2.5 px-3 font-mono font-bold text-xs">${c.id}</td>
+          <td class="py-2.5 px-3 font-semibold text-xs">${c.name}</td>
           <td class="py-2.5 px-3 text-xs">${c.vehicle}</td>
           <td class="py-2.5 px-3 font-mono text-xs">${c.hub_id}</td>
           <td class="py-2.5 px-3 text-right">
-            <button onclick="deleteItem('couriers', '${c.id}')" class="px-2 py-1 rounded-lg border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold hover:bg-red-600 hover:text-white cursor-pointer">Sil</button>
+            <button onclick="deleteItem('couriers', '${c.id}')" class="px-2.5 py-1 rounded-lg border border-red-600/50 text-red-800 bg-white/70 text-xs font-bold hover:bg-red-600 hover:text-white cursor-pointer">Sil</button>
           </td>
         </tr>`).join('');
 
-      // Görevde Kuryeler penceresi (silinemez)
       document.getElementById('busyCouriersTableBody').innerHTML = busyCouriers.length === 0
-        ? `<tr><td colspan="5" class="py-5 px-3 text-center text-xs text-slate-500 dark:text-sky-200/75">Görevde kurye bulunmuyor.</td></tr>`
+        ? `<tr><td colspan="5" class="py-5 px-3 text-center text-xs font-semibold">Görevde kurye bulunmuyor.</td></tr>`
         : busyCouriers.map(c => `
-        <tr class="border-b border-amber-500/15">
-          <td class="py-2.5 px-3 font-mono font-semibold text-xs">${c.id}</td>
-          <td class="py-2.5 px-3 font-medium text-xs">${c.name}</td>
+        <tr class="border-b border-amber-500/20">
+          <td class="py-2.5 px-3 font-mono font-bold text-xs">${c.id}</td>
+          <td class="py-2.5 px-3 font-semibold text-xs">${c.name}</td>
           <td class="py-2.5 px-3 text-xs">${c.vehicle}</td>
           <td class="py-2.5 px-3 font-mono text-xs">${c.hub_id}</td>
           <td class="py-2.5 px-3 text-right">
-            <button onclick="deleteItem('couriers', '${c.id}')" class="px-2 py-1 rounded-lg border border-amber-500/40 text-amber-800 dark:text-amber-200 text-xs font-semibold opacity-75 cursor-not-allowed">Görevde</button>
+            <button onclick="deleteItem('couriers', '${c.id}')" class="px-2.5 py-1 rounded-lg border border-amber-700/40 text-amber-950 bg-amber-300/60 text-xs font-bold cursor-not-allowed">Görevde</button>
           </td>
         </tr>`).join('');
 
@@ -813,8 +892,9 @@
           <td class="py-3 px-4 font-mono text-xs">${r.origin_hub}</td>
           <td class="py-3 px-4 font-mono text-xs">${r.destination_hub}</td>
           <td class="py-3 px-4 text-xs">${r.corridor || 'Standart Hat'}</td>
-          <td class="py-3 px-4">${r.distance_km} km</td>
-          <td class="py-3 px-4">${r.estimated_hours} saat</td>
+          <td class="py-3 px-4 text-xs font-semibold">${r.mode || 'Kara Yolu'}</td>
+          <td class="py-3 px-4 font-mono text-xs">${r.distance_km} km</td>
+          <td class="py-3 px-4 font-mono text-xs font-semibold">${r.estimated_hours} saat</td>
           <td class="py-3 px-4 text-right">
             <button onclick="deleteItem('routes', '${r.id}')" class="px-2.5 py-1 rounded-lg border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold hover:bg-red-600 hover:text-white cursor-pointer">Sil</button>
           </td>
@@ -873,10 +953,6 @@
         lockedCompletedIds.add(id);
         completedRecordsMap.set(id, { ...pkg });
         addCompletedWeightToHubs(pkg);
-
-        if (pkg.courier_id && pkg.courier_id !== "Atanmadı") {
-          explicitlyReleasedCouriers.add(pkg.courier_id);
-        }
 
         syncCouriersWithPackages();
 
@@ -952,7 +1028,6 @@
         destination_hub: destHub,
         courier_id: check.assignedCourierId
       };
-      explicitlyReleasedCouriers.delete(payload.courier_id);
       try {
         const res = await fetch('/api/packages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         if (res.ok) {
@@ -1010,7 +1085,6 @@
         hub_id: document.getElementById('courierHub').value,
         status: "Müsait"
       };
-      explicitlyReleasedCouriers.add(payload.id);
       try {
         const res = await fetch('/api/couriers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         if (res.ok) { e.target.reset(); showToast(`${payload.id} eklendi.`); return loadState(false); }
@@ -1021,19 +1095,32 @@
 
     document.getElementById('routeForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const origin = document.getElementById('routeOrigin').value;
+      const dest = document.getElementById('routeDest').value;
+      const mode = document.getElementById('routeMode').value;
+      const dist = parseFloat(document.getElementById('routeDistance').value);
+      const hours = parseFloat(document.getElementById('routeHours').value) || calculateRealisticHours(dist, mode);
+      if (origin === dest) return showToast("Başlangıç ve varış aynı olamaz.", true);
       const payload = {
-        origin_hub: document.getElementById('routeOrigin').value,
-        destination_hub: document.getElementById('routeDest').value,
-        distance_km: parseFloat(document.getElementById('routeDistance').value),
-        estimated_hours: parseFloat(document.getElementById('routeHours').value)
+        origin_hub: origin,
+        destination_hub: dest,
+        mode,
+        distance_km: dist,
+        estimated_hours: hours,
+        corridor: `${origin} – ${dest} (${mode})`
       };
-      if (payload.origin_hub === payload.destination_hub) return showToast("Başlangıç ve varış aynı olamaz.", true);
       try {
         const res = await fetch('/api/routes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        if (res.ok) { e.target.reset(); showToast("Rota eklendi."); return loadState(false); }
+        if (res.ok) {
+          state.routes.push({ id: "RT-" + (101 + state.routes.length), ...payload });
+          e.target.reset();
+          renderAll();
+          autoFillRouteMetrics();
+          return showToast("Rota eklendi.");
+        }
       } catch (_) {}
-      state.routes.push({ id: "RT-" + (101 + state.routes.length), ...payload, corridor: `${payload.origin_hub} – ${payload.destination_hub}` });
-      e.target.reset(); renderAll(); showToast("Rota eklendi.");
+      state.routes.push({ id: "RT-" + (101 + state.routes.length), ...payload });
+      e.target.reset(); renderAll(); autoFillRouteMetrics(); showToast("Rota eklendi.");
     });
 
     document.getElementById('themeToggle').addEventListener('click', () => {
