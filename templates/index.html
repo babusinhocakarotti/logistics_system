@@ -140,7 +140,7 @@
       <section id="view-packages" class="tab-view space-y-5">
         <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
           <span class="font-bold uppercase text-sky-700 dark:text-sky-300">İşlev Rehberi (Paket Yönetimi):</span>
-          Yeni kargo kaydı oluşturulur, çıkış/varış Hub ve müsait araç atanır. Durum menüsünden veya <strong>"Durum İlerlet"</strong> ile <em>Hazırlanıyor → Yolda → Teslim Edildi → Teslimat süreci tamamlandı</em> adımları ilerletilir; varış Hub doluluğu %95'i aşarsa transfer yoğunluk azalana kadar bekletilir.
+          Yeni kargo kaydı oluşturulur, çıkış/varış Hub ve müsait araç atanır. Durum menüsünden veya <strong>"Durum İlerlet"</strong> ile <em>Hazırlanıyor → Yolda → Teslim Edildi → Teslimat süreci tamamlandı</em> adımları ilerletilir; çok nadir durumlarda (%6 şansla) yoğunluk gecikmesi yaşanabilir.
         </div>
         <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
           <h2 class="font-display text-base font-bold mb-3">Yeni Paket Oluştur</h2>
@@ -348,6 +348,7 @@
     const STATUS_STEPS = ["Hazırlanıyor", "Yolda", "Teslim Edildi", COMPLETED_STATUS];
     const BUSY_COURIER_MSG = "Görevi bitmeden yeni görev atanamaz, müsait kuryelere atama yapınız.";
     const HUB_CONGESTION_THRESHOLD = 95;
+    const CONGESTION_DELAY_CHANCE = 0.06; // %6 şansla yoğunluk gecikmesi
 
     const completedRecordsMap = new Map();
     const lockedCompletedIds = new Set();
@@ -452,6 +453,21 @@
       return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
     }
 
+    function rollCongestionDelay() {
+      return Math.random() < CONGESTION_DELAY_CHANCE;
+    }
+
+    function assignCongestionDelayFlags() {
+      if (!Array.isArray(state.packages)) return;
+      state.packages.forEach(p => {
+        if (p.status === COMPLETED_STATUS || lockedCompletedIds.has(p.id)) {
+          p.has_congestion_delay = false;
+        } else if (typeof p.has_congestion_delay !== 'boolean') {
+          p.has_congestion_delay = rollCongestionDelay();
+        }
+      });
+    }
+
     function generateUniqueCourierName() {
       const usedNames = new Set(state.couriers.map(c => (c.name || "").trim().toLowerCase()));
       for (let i = 0; i < 60; i++) {
@@ -533,10 +549,10 @@
         { id: "RT-104", origin_hub: "HUB-IST", destination_hub: "HUB-MRS", mode: "Hava Yolu (Uçak)", distance_km: 935, estimated_hours: 1.7, corridor: "İstanbul – Mersin Hava Kargo" }
       ];
       const packages = [
-        { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Tekstil & Hazır Giyim Paleti", weight: 145.5, origin_hub: "HUB-IST", destination_hub: "HUB-ANK", courier_id: "CUR-11", status: "Yolda" },
-        { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Medikal Soğuk Zincir Kolisi", weight: 42.0, origin_hub: "HUB-IZM", destination_hub: "HUB-IST", courier_id: "CUR-12", status: "Hazırlanıyor" },
-        { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Otomotiv Yedek Parça Sandığı", weight: 110.0, origin_hub: "HUB-ANK", destination_hub: "HUB-MRS", courier_id: "CUR-14", status: "Teslim Edildi" },
-        { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Endüstriyel Elektronik Yük", weight: 88.5, origin_hub: "HUB-MRS", destination_hub: "HUB-IZM", courier_id: "CUR-13", status: "Yolda" }
+        { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Tekstil & Hazır Giyim Paleti", weight: 145.5, origin_hub: "HUB-IST", destination_hub: "HUB-ANK", courier_id: "CUR-11", status: "Yolda", has_congestion_delay: rollCongestionDelay() },
+        { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Medikal Soğuk Zincir Kolisi", weight: 42.0, origin_hub: "HUB-IZM", destination_hub: "HUB-IST", courier_id: "CUR-12", status: "Hazırlanıyor", has_congestion_delay: rollCongestionDelay() },
+        { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Otomotiv Yedek Parça Sandığı", weight: 110.0, origin_hub: "HUB-ANK", destination_hub: "HUB-MRS", courier_id: "CUR-14", status: "Teslim Edildi", has_congestion_delay: rollCongestionDelay() },
+        { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Endüstriyel Elektronik Yük", weight: 88.5, origin_hub: "HUB-MRS", destination_hub: "HUB-IZM", courier_id: "CUR-13", status: "Yolda", has_congestion_delay: rollCongestionDelay() }
       ];
       const logs = [{ time: formatTimeNow(), level: "INFO", message: "[Sistem] Filo, gerçekçi rotalar ve örnek sevkiyat verileri yüklendi." }];
       const anomalies = [
@@ -593,6 +609,7 @@
           const stamped = {
             ...(existing || p),
             status: COMPLETED_STATUS,
+            has_congestion_delay: false,
             completed_at: (existing && existing.completed_at) || p.completed_at || formatTimeNow(),
             completed_timestamp: (existing && existing.completed_timestamp) || p.completed_timestamp || Date.now()
           };
@@ -650,6 +667,7 @@
       }
       normalizeRoutesRealistic();
       applyLockedCompletedState();
+      assignCongestionDelayFlags();
       syncCouriersWithPackages();
       renderAll();
       autoFillRouteMetrics();
@@ -702,7 +720,8 @@
           origin_hub: originHub,
           destination_hub: destHub,
           courier_id: assignedCourier,
-          status: "Yolda"
+          status: "Yolda",
+          has_congestion_delay: rollCongestionDelay()
         });
         createdIds.push(`${newId} (${assignedCourier})`);
         syncCouriersWithPackages();
@@ -763,6 +782,7 @@
 
     function renderAll() {
       applyLockedCompletedState();
+      assignCongestionDelayFlags();
       syncCouriersWithPackages();
 
       const activePackages = state.packages.filter(
@@ -825,11 +845,14 @@
       document.getElementById('packagesTableBody').innerHTML = activePackages.length === 0
         ? `<tr><td colspan="7" class="py-6 px-4 text-center text-xs text-slate-500 dark:text-sky-200/75">Aktif kargo kaydı bulunmuyor.</td></tr>`
         : activePackages.map(p => {
-          const destBlocked = isHubCongested(p.destination_hub);
+          const hasDelay = Boolean(p.has_congestion_delay);
           return `
         <tr class="border-b border-navy-900/10 dark:border-sky-300/15">
           <td class="py-3 px-4 font-mono font-semibold">${p.id}</td>
-          <td class="py-3 px-4 font-medium">${p.description || 'Standart Kargo'}${destBlocked ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-bold">⏳ Yoğunluk Gecikmesi</span>' : ''}</td>
+          <td class="py-3 px-4 font-medium">
+            <div>${p.description || 'Standart Kargo'}</div>
+            ${hasDelay ? '<div class="mt-1"><span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-bold whitespace-nowrap">⏳ Yoğunluk Gecikmesi</span></div>' : ''}
+          </td>
           <td class="py-3 px-4">${p.weight} kg</td>
           <td class="py-3 px-4 font-mono text-xs">${p.origin_hub} → ${p.destination_hub}</td>
           <td class="py-3 px-4 font-mono text-xs">${p.courier_id}</td>
@@ -950,16 +973,16 @@
         return showToast("Bu teslimat tamamlandı, üzerinde işlem yapılamaz.", true);
       }
 
-      if ((targetStatus === "Yolda" || targetStatus === "Teslim Edildi") && isHubCongested(pkg.destination_hub)) {
-        const pct = getHubOccupancyPercent(pkg.destination_hub);
-        const warnMsg = `${pkg.destination_hub} doluluğu %${pct}! Yoğunluk azalana kadar ${pkg.id} transferi sekteye uğradı.`;
+      if ((targetStatus === "Yolda" || targetStatus === "Teslim Edildi") && pkg.has_congestion_delay) {
+        const warnMsg = `${pkg.destination_hub} hattında yoğunluk gecikmesi oluştu! ${pkg.id} transferi kısa süreliğine bekletildi; tekrar ilerletebilirsiniz.`;
+        pkg.has_congestion_delay = false;
         state.logs.unshift({ time: formatTimeNow(), level: "WARNING", message: `[Transfer Gecikmesi] ${warnMsg}` });
         if (!state.anomalies.some(a => a.entity === pkg.destination_hub && a.type === "Transfer Sekteye Uğradı")) {
           state.anomalies.unshift({
             id: "ANM-" + Math.floor(600 + Math.random() * 390),
             type: "Transfer Sekteye Uğradı",
             entity: pkg.destination_hub,
-            description: `${pkg.destination_hub} kapasitesi %${pct} seviyesinde. Doluluk azalana kadar varış transferleri bekletiliyor.`
+            description: `${pkg.destination_hub} varış hattında nadir yoğunluk gecikmesi tespit edildi.`
           });
         }
         renderAll();
@@ -984,6 +1007,7 @@
 
       pkg.status = targetStatus;
       if (isFinishing) {
+        pkg.has_congestion_delay = false;
         pkg.completed_at = nowTime;
         pkg.completed_timestamp = nowTs;
         lockedCompletedIds.add(id);
@@ -1049,14 +1073,6 @@
 
       if (originHub === destHub) return showToast("Çıkış ve varış hub aynı olamaz.", true);
 
-      if (isHubCongested(destHub)) {
-        const pct = getHubOccupancyPercent(destHub);
-        const msg = `${destHub} doluluğu %${pct}! Doluluk azalana kadar bu merkeze yeni transfer başlatılamaz.`;
-        state.logs.unshift({ time: formatTimeNow(), level: "WARNING", message: `[Transfer Engellendi] ${msg}` });
-        renderAll();
-        return showToast(msg, true);
-      }
-
       const check = validateCourierAndCapacity(rawCourier, weight, destHub);
       if (!check.ok) {
         state.logs.unshift({ time: formatTimeNow(), level: "WARNING", message: `[Uyarı] ${check.message}` });
@@ -1064,6 +1080,7 @@
         return showToast(check.message, true);
       }
 
+      const delayed = rollCongestionDelay();
       const payload = {
         description: document.getElementById('pkgDesc').value,
         weight,
@@ -1077,7 +1094,8 @@
           const created = await res.json();
           const newItem = {
             ...(created && created.id ? created : { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), ...payload }),
-            status: "Hazırlanıyor"
+            status: "Hazırlanıyor",
+            has_congestion_delay: delayed
           };
           state.packages.unshift(newItem);
           state.logs.unshift({ time: formatTimeNow(), level: "SUCCESS", message: `[Paket] ${payload.description} (${payload.courier_id}) eklendi.` });
@@ -1086,7 +1104,7 @@
           return showToast(`Paket eklendi (${payload.courier_id}).`);
         }
       } catch (_) {}
-      state.packages.unshift({ id: "PKG-" + Math.floor(3100 + Math.random() * 6000), ...payload, status: "Hazırlanıyor" });
+      state.packages.unshift({ id: "PKG-" + Math.floor(3100 + Math.random() * 6000), ...payload, status: "Hazırlanıyor", has_congestion_delay: delayed });
       state.logs.unshift({ time: formatTimeNow(), level: "SUCCESS", message: `[Paket] ${payload.description} (${payload.courier_id}) eklendi.` });
       e.target.reset(); renderAll(); showToast(`Paket eklendi (${payload.courier_id}).`);
     });
