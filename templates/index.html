@@ -348,8 +348,7 @@
     const STATUS_STEPS = ["Hazırlanıyor", "Yolda", "Teslim Edildi", COMPLETED_STATUS];
     const BUSY_COURIER_MSG = "Görevi bitmeden yeni görev atanamaz, müsait kuryelere atama yapınız.";
     const HUB_CONGESTION_THRESHOLD = 95;
-    const MAX_CONGESTED_HUB_RATIO = 0.28; // En fazla hub'ların ~1/4'ü yoğun olabilir
-    const HUB_HIGH_LOAD_CHANCE = 0.25;    // Yoğunluk senaryosu olasılığı ~1/4 oranına sabitlendi
+    const CONGESTION_SCENARIO_CHANCE = 0.06; // %6 nadir yoğunluk ihtimali
 
     const completedRecordsMap = new Map();
     const lockedCompletedIds = new Set();
@@ -401,16 +400,21 @@
     function normalizeHubLoadsAndAnomalies() {
       if (!Array.isArray(state.hubs) || state.hubs.length === 0) return;
 
-      const maxCongestedCount = Math.max(1, Math.floor(state.hubs.length * MAX_CONGESTED_HUB_RATIO));
-      const allowCongestedCount = Math.random() < HUB_HIGH_LOAD_CHANCE ? maxCongestedCount : 0;
+      hubLoadAdjustmentMap.clear();
+      const triggerCongestion = Math.random() < CONGESTION_SCENARIO_CHANCE;
+      let congestedHubId = null;
 
-      const sortedHubs = [...state.hubs].sort((a, b) => {
-        const ra = (parseFloat(a.current_load) || 0) / Math.max(1, parseFloat(a.capacity) || 500);
-        const rb = (parseFloat(b.current_load) || 0) / Math.max(1, parseFloat(b.capacity) || 500);
-        return rb - ra;
-      });
-
-      const congestedHubIds = new Set(sortedHubs.slice(0, allowCongestedCount).map(h => h.id));
+      if (triggerCongestion) {
+        const hubsWithActivePkg = state.hubs.filter(h =>
+          state.packages.some(p =>
+            p.status !== COMPLETED_STATUS &&
+            !lockedCompletedIds.has(p.id) &&
+            (p.origin_hub === h.id || p.destination_hub === h.id)
+          )
+        );
+        const pool = hubsWithActivePkg.length > 0 ? hubsWithActivePkg : state.hubs;
+        congestedHubId = pool[Math.floor(Math.random() * pool.length)].id;
+      }
 
       state.hubs.forEach(h => {
         const cap = Math.max(50, parseFloat(h.capacity) || 500);
@@ -418,12 +422,13 @@
           .filter(p => p.status !== COMPLETED_STATUS && !lockedCompletedIds.has(p.id) && p.origin_hub === h.id)
           .reduce((sum, p) => sum + (parseFloat(p.weight) || 0), 0);
 
-        const targetPct = congestedHubIds.has(h.id)
-          ? (0.95 + Math.random() * 0.05) // Nadir yoğunluk senaryosu: %95 - %100
-          : (0.22 + Math.random() * 0.36); // Dengeli çalışma aralığı: %22 - %58
+        const targetPct = (h.id === congestedHubId)
+          ? (0.95 + Math.random() * 0.05) // Nadir yoğunluk (%6 şans): %95 - %100
+          : (0.22 + Math.random() * 0.36); // Normal aralık: %22 - %58
 
         const targetTotal = Math.round(cap * targetPct);
-        h.current_load = Math.max(0, Math.round((targetTotal - outgoing) * 10) / 10);
+        h.current_load = 0;
+        hubLoadAdjustmentMap.set(h.id, Math.round((targetTotal - outgoing) * 10) / 10);
       });
 
       syncCongestionAnomalies();
