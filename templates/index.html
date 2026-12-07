@@ -1247,11 +1247,11 @@
       { x: 0.83, y: 0.26, speed: 0.000046, dir: 1, scale: 0.82, phase: 5.3 }
     ];
 
-    // 2 Kargo Uçağı + 1 Yolcu Uçağı
+    // 2 Kargo Uçağı + 1 Yolcu Uçağı (alt: 0 = üst panelin hemen altı, 1 = gökyüzü alt sınırı)
     const planes = [
-      { type: 'cargo', x: 0.18, y: 0.13, speed: 0.000082, dir: 1, scale: 1.02, phase: 0.4 },
-      { type: 'cargo', x: 0.76, y: 0.23, speed: 0.000074, dir: -1, scale: 0.88, phase: 2.1 },
-      { type: 'passenger', x: 0.44, y: 0.09, speed: 0.000105, dir: 1, scale: 0.95, phase: 4.0 }
+      { type: 'passenger', x: 0.44, alt: 0.15, speed: 0.000105, dir: 1, scale: 0.95, phase: 4.0 },
+      { type: 'cargo',     x: 0.18, alt: 0.52, speed: 0.000082, dir: 1, scale: 1.02, phase: 0.4 },
+      { type: 'cargo',     x: 0.76, alt: 0.85, speed: 0.000074, dir: -1, scale: 0.88, phase: 2.1 }
     ];
 
     const fishes = [
@@ -1385,13 +1385,18 @@
     }
 
     function drawPlanes(ts, isDark) {
+      const headerEl = document.querySelector('header');
+      const minY = (headerEl ? headerEl.offsetHeight : 116) + 22;
+      const maxY = Math.max(minY + 60, height * 0.35);
+
       planes.forEach(pl => {
         pl.x += pl.speed * pl.dir * 16;
         if (pl.dir === 1 && pl.x > 1.12) pl.x = -0.12;
         if (pl.dir === -1 && pl.x < -0.12) pl.x = 1.12;
 
         const px = pl.x * width;
-        const py = pl.y * height + Math.sin(ts * 0.0008 + pl.phase) * 3;
+        const baseY = minY + (maxY - minY) * pl.alt;
+        const py = Math.max(minY, baseY + Math.sin(ts * 0.0008 + pl.phase) * 3);
         const isCargo = pl.type === 'cargo';
 
         ctx.save();
