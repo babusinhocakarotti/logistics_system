@@ -58,9 +58,7 @@
     .courier-panel-light,
     .courier-panel-light h3,
     .courier-panel-light td,
-    .courier-panel-light span {
-      color: #060E1A !important;
-    }
+    .courier-panel-light span,
     .courier-panel-light thead th {
       color: #060E1A !important;
     }
@@ -142,7 +140,7 @@
       <section id="view-packages" class="tab-view space-y-5">
         <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
           <span class="font-bold uppercase text-sky-700 dark:text-sky-300">İşlev Rehberi (Paket Yönetimi):</span>
-          Yeni kargo kaydı oluşturulur, çıkış/varış Hub ve müsait araç atanır. Durum menüsünden veya <strong>"Durum İlerlet"</strong> ile <em>Hazırlanıyor → Yolda → Teslim Edildi → Teslimat süreci tamamlandı</em> adımları ilerletilir; tamamlanan kargolar saat sırasıyla <strong>Tamamlanan Teslimatlar</strong> paneline aktarılır, teslimatı tamamlanan araç müsait araçlara geçer ve %90 ihtimalle 1, %10 ihtimalle 2 yeni teslimat yola çıkar.
+          Yeni kargo kaydı oluşturulur, çıkış/varış Hub ve müsait araç atanır. Durum menüsünden veya <strong>"Durum İlerlet"</strong> ile <em>Hazırlanıyor → Yolda → Teslim Edildi → Teslimat süreci tamamlandı</em> adımları ilerletilir; varış Hub doluluğu %95'i aşarsa transfer yoğunluk azalana kadar bekletilir.
         </div>
         <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
           <h2 class="font-display text-base font-bold mb-3">Yeni Paket Oluştur</h2>
@@ -229,7 +227,7 @@
       <section id="view-couriers" class="tab-view hidden space-y-5">
         <div class="panel-card bg-sky-50/90 dark:bg-navy-900/95 border border-sky-500/30 p-4 rounded-xl text-xs">
           <span class="font-bold uppercase text-sky-700 dark:text-sky-300">İşlev Rehberi (Kurye &amp; Araçlar):</span>
-          25 farklı lojistik aracı seçeneği arasından filo personelini yönetir. Görevdeki kuryeler silinemez ve aynı anda müsait olamaz; tüm kuryeler görevdeyse yeni kurye otomatik atanır.
+          25 farklı lojistik aracı seçeneği arasından filo personelini yönetir. Görevdeki kuryeler silinemez ve aynı anda müsait olamaz; müsait kurye havuzu azaldığında yeni kuryeler otomatik tanımlanır.
         </div>
         <div class="panel-card bg-white/90 dark:bg-navy-900/90 border border-navy-900/12 dark:border-sky-300/25 p-5 rounded-xl shadow-sm">
           <h2 class="font-display text-base font-bold mb-3">Yeni Kurye / Araç Ekle</h2>
@@ -349,48 +347,41 @@
     const COMPLETED_STATUS = "Teslimat süreci tamamlandı";
     const STATUS_STEPS = ["Hazırlanıyor", "Yolda", "Teslim Edildi", COMPLETED_STATUS];
     const BUSY_COURIER_MSG = "Görevi bitmeden yeni görev atanamaz, müsait kuryelere atama yapınız.";
+    const HUB_CONGESTION_THRESHOLD = 95;
 
     const completedRecordsMap = new Map();
     const lockedCompletedIds = new Set();
-    const hubCompletedLoadMap = new Map();
+    const hubLoadAdjustmentMap = new Map();
     let newCourierSeq = 30;
 
-    // Gerçekçi şehirler arası mesafe tablosu (km)
+    const FIRST_NAMES = [
+      "Mert", "Elif", "Oğuzhan", "Büşra", "Tolga", "Cansu", "Serkan", "İrem",
+      "Kerem", "Derya", "Yusuf", "Gizem", "Onur", "Seda", "Baran", "Melis",
+      "Alper", "Nisa", "Furkan", "Tuğçe", "Umut", "Ebru", "Sinan", "Damla"
+    ];
+    const LAST_NAMES = [
+      "Karahan", "Sönmez", "Demirci", "Aksoy", "Yavuz", "Güneş", "Taş", "Korkmaz",
+      "Bulut", "Kılıç", "Yalçın", "Çetin", "Özkan", "Şimşek", "Kaya", "Doğan",
+      "Aslan", "Aydın", "Erdoğan", "Yıldırım", "Kurt", "Özer", "Koçak", "Tekin"
+    ];
+
     const REAL_DISTANCES = {
-      "HUB-IST|HUB-KCO": 105,
-      "HUB-IST|HUB-ANK": 450,
-      "HUB-IST|HUB-IZM": 480,
-      "HUB-IST|HUB-ANT": 700,
-      "HUB-IST|HUB-MRS": 935,
-      "HUB-KCO|HUB-ANK": 345,
-      "HUB-KCO|HUB-IZM": 410,
-      "HUB-KCO|HUB-ANT": 620,
-      "HUB-KCO|HUB-MRS": 830,
-      "HUB-ANK|HUB-IZM": 590,
-      "HUB-ANK|HUB-ANT": 480,
-      "HUB-ANK|HUB-MRS": 490,
-      "HUB-IZM|HUB-ANT": 455,
-      "HUB-IZM|HUB-MRS": 890,
-      "HUB-ANT|HUB-MRS": 485
+      "HUB-IST|HUB-KCO": 105, "HUB-IST|HUB-ANK": 450, "HUB-IST|HUB-IZM": 480,
+      "HUB-IST|HUB-ANT": 700, "HUB-IST|HUB-MRS": 935, "HUB-KCO|HUB-ANK": 345,
+      "HUB-KCO|HUB-IZM": 410, "HUB-KCO|HUB-ANT": 620, "HUB-KCO|HUB-MRS": 830,
+      "HUB-ANK|HUB-IZM": 590, "HUB-ANK|HUB-ANT": 480, "HUB-ANK|HUB-MRS": 490,
+      "HUB-IZM|HUB-ANT": 455, "HUB-IZM|HUB-MRS": 890, "HUB-ANT|HUB-MRS": 485
     };
 
     function getRealisticDistance(originId, destId) {
       if (originId === destId) return 0;
-      const k1 = `${originId}|${destId}`;
-      const k2 = `${destId}|${originId}`;
-      if (REAL_DISTANCES[k1]) return REAL_DISTANCES[k1];
-      if (REAL_DISTANCES[k2]) return REAL_DISTANCES[k2];
-      return 520;
+      return REAL_DISTANCES[`${originId}|${destId}`] || REAL_DISTANCES[`${destId}|${originId}`] || 520;
     }
 
     function calculateRealisticHours(distanceKm, mode = "Kara Yolu") {
       const dist = Math.max(1, parseFloat(distanceKm) || 100);
-      if (mode.includes("Uçak") || mode.includes("Hava")) {
-        return Math.round((0.5 + dist / 750) * 10) / 10;
-      }
-      if (mode.includes("Gemi") || mode.includes("Deniz")) {
-        return Math.round((dist / 35) * 10) / 10;
-      }
+      if (mode.includes("Uçak") || mode.includes("Hava")) return Math.round((0.5 + dist / 750) * 10) / 10;
+      if (mode.includes("Gemi") || mode.includes("Deniz")) return Math.round((dist / 35) * 10) / 10;
       return Math.round((dist / 80) * 10) / 10;
     }
 
@@ -398,12 +389,9 @@
       if (!Array.isArray(state.routes)) return;
       state.routes = state.routes.map(r => {
         const mode = r.mode || (r.corridor && r.corridor.toLowerCase().includes("deniz") ? "Deniz Yolu (Gemi)" : "Kara Yolu");
-        const realDist = getRealisticDistance(r.origin_hub, r.destination_hub);
-        const dist = (REAL_DISTANCES[`${r.origin_hub}|${r.destination_hub}`] || REAL_DISTANCES[`${r.destination_hub}|${r.origin_hub}`])
-          ? realDist
-          : (parseFloat(r.distance_km) || realDist);
-        const hours = calculateRealisticHours(dist, mode);
-        return { ...r, mode, distance_km: dist, estimated_hours: hours };
+        const hasReal = REAL_DISTANCES[`${r.origin_hub}|${r.destination_hub}`] || REAL_DISTANCES[`${r.destination_hub}|${r.origin_hub}`];
+        const dist = hasReal || parseFloat(r.distance_km) || 520;
+        return { ...r, mode, distance_km: dist, estimated_hours: calculateRealisticHours(dist, mode) };
       });
     }
 
@@ -420,15 +408,8 @@
     function updateRouteHoursFromInput() {
       const dist = parseFloat(document.getElementById('routeDistance').value);
       const mode = document.getElementById('routeMode').value;
-      if (dist > 0) {
-        document.getElementById('routeHours').value = calculateRealisticHours(dist, mode);
-      }
+      if (dist > 0) document.getElementById('routeHours').value = calculateRealisticHours(dist, mode);
     }
-
-    const NEW_COURIER_NAMES = [
-      "Mert Karahan", "Elif Sönmez", "Oğuzhan Demirci", "Büşra Aksoy",
-      "Tolga Yavuz", "Cansu Güneş", "Serkan Taş", "İrem Korkmaz"
-    ];
 
     const VEHICLE_OPTIONS = [
       "Tır (40ft Konteyner)", "Tır (20ft Konteyner)", "Ağır Nakliye Tırı", "Tenteli Lojistik Tırı",
@@ -457,12 +438,12 @@
     ];
 
     const AUTO_CARGO_POOL = [
-      { description: "İhracat Tekstil Konteyneri", weight: 420.0 },
-      { description: "Soğuk Zincir Gıda Sevkiyatı", weight: 185.0 },
-      { description: "Otomotiv Yan Sanayi Paleti", weight: 610.0 },
-      { description: "Elektronik Donanım Kolisi", weight: 95.0 },
-      { description: "Medikal Sarf Malzeme Yükü", weight: 130.0 },
-      { description: "Endüstriyel Hammadde Çuvalı", weight: 540.0 }
+      { description: "İhracat Tekstil Konteyneri", weight: 120.0 },
+      { description: "Soğuk Zincir Gıda Sevkiyatı", weight: 85.0 },
+      { description: "Otomotiv Yan Sanayi Paleti", weight: 160.0 },
+      { description: "Elektronik Donanım Kolisi", weight: 65.0 },
+      { description: "Medikal Sarf Malzeme Yükü", weight: 90.0 },
+      { description: "Endüstriyel Hammadde Çuvalı", weight: 140.0 }
     ];
 
     function formatTimeNow() {
@@ -471,19 +452,69 @@
       return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
     }
 
+    function generateUniqueCourierName() {
+      const usedNames = new Set(state.couriers.map(c => (c.name || "").trim().toLowerCase()));
+      for (let i = 0; i < 60; i++) {
+        const f = FIRST_NAMES[(newCourierSeq + i) % FIRST_NAMES.length];
+        const l = LAST_NAMES[(newCourierSeq * 3 + i) % LAST_NAMES.length];
+        const candidate = `${f} ${l}`;
+        if (!usedNames.has(candidate.toLowerCase())) return candidate;
+      }
+      return `Kurye Personel ${newCourierSeq}`;
+    }
+
+    function createNewCourier(hubId = "HUB-IST", minCapacity = 3000, logReason = false) {
+      const name = generateUniqueCourierName();
+      const vehicle = VEHICLE_OPTIONS[(newCourierSeq - 30) % VEHICLE_OPTIONS.length];
+      let id = "CUR-" + (newCourierSeq++);
+      while (state.couriers.some(c => c.id === id)) id = "CUR-" + (newCourierSeq++);
+
+      const newCourier = {
+        id,
+        name,
+        vehicle,
+        capacity: Math.max(3000, minCapacity),
+        status: "Müsait",
+        hub_id: hubId || (state.hubs[0] ? state.hubs[0].id : "HUB-IST")
+      };
+      state.couriers.push(newCourier);
+      if (logReason) {
+        state.logs.unshift({
+          time: formatTimeNow(),
+          level: "INFO",
+          message: `[Yeni Kurye] Müsait filo sürekliliği için yeni kurye atandı: ${id} — ${name} (${vehicle}).`
+        });
+      }
+      return newCourier;
+    }
+
     function ensureFleetCouriers() {
       if (!Array.isArray(state.couriers)) state.couriers = [];
-      // Tekrarlayan ID'leri temizle
-      const uniqueMap = new Map();
+      const seenIds = new Set();
+      const seenNames = new Set();
+      const cleaned = [];
+
       state.couriers.forEach(c => {
-        if (c && c.id && !uniqueMap.has(c.id)) uniqueMap.set(c.id, c);
+        if (!c || !c.id) return;
+        const normName = (c.name || "").trim().toLowerCase();
+        if (seenIds.has(c.id)) return;
+        if (normName && seenNames.has(normName)) {
+          c.name = generateUniqueCourierName();
+        }
+        seenIds.add(c.id);
+        seenNames.add((c.name || "").trim().toLowerCase());
+        cleaned.push(c);
       });
+
       for (const template of INITIAL_FLEET_COURIERS) {
-        if (!uniqueMap.has(template.id)) {
-          uniqueMap.set(template.id, { ...template });
+        const normName = template.name.trim().toLowerCase();
+        if (!seenIds.has(template.id) && !seenNames.has(normName)) {
+          seenIds.add(template.id);
+          seenNames.add(normName);
+          cleaned.push({ ...template });
         }
       }
-      state.couriers = Array.from(uniqueMap.values());
+      state.couriers = cleaned;
     }
 
     function generateLocalFallback() {
@@ -504,16 +535,13 @@
       const packages = [
         { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Tekstil & Hazır Giyim Paleti", weight: 145.5, origin_hub: "HUB-IST", destination_hub: "HUB-ANK", courier_id: "CUR-11", status: "Yolda" },
         { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Medikal Soğuk Zincir Kolisi", weight: 42.0, origin_hub: "HUB-IZM", destination_hub: "HUB-IST", courier_id: "CUR-12", status: "Hazırlanıyor" },
-        { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Otomotiv Yedek Parça Sandığı", weight: 310.0, origin_hub: "HUB-ANK", destination_hub: "HUB-MRS", courier_id: "CUR-14", status: "Teslim Edildi" },
+        { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Otomotiv Yedek Parça Sandığı", weight: 110.0, origin_hub: "HUB-ANK", destination_hub: "HUB-MRS", courier_id: "CUR-14", status: "Teslim Edildi" },
         { id: "PKG-" + Math.floor(3100 + Math.random() * 6000), description: "Endüstriyel Elektronik Yük", weight: 88.5, origin_hub: "HUB-MRS", destination_hub: "HUB-IZM", courier_id: "CUR-13", status: "Yolda" }
       ];
-      const logs = [
-        { time: formatTimeNow(), level: "INFO", message: "[Sistem] Filo, gerçekçi rotalar ve örnek sevkiyat verileri yüklendi." }
-      ];
+      const logs = [{ time: formatTimeNow(), level: "INFO", message: "[Sistem] Filo, gerçekçi rotalar ve örnek sevkiyat verileri yüklendi." }];
       const anomalies = [
         { id: "ANM-204", type: "Hub Doluluk Uyarısı", entity: "HUB-MRS", description: "Mersin Liman Hub doluluk oranı takipte." },
-        { id: "ANM-318", type: "Köprü Trafik Sapması", entity: "RT-101", description: "Boğaz geçişinde ağır vasıta yoğunluğu (+15 dk)." },
-        { id: "ANM-412", type: "Deniz Dalga Optimizasyonu", entity: "HUB-IST", description: "Ambarlı çıkışlı gemilerde hız dengelendi." }
+        { id: "ANM-318", type: "Köprü Trafik Sapması", entity: "RT-101", description: "Boğaz geçişinde ağır vasıta yoğunluğu (+15 dk)." }
       ];
       return { hubs, couriers, packages, routes, logs, anomalies };
     }
@@ -523,7 +551,7 @@
       box.textContent = msg;
       box.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-xs font-semibold ${isError ? 'bg-red-600 text-white' : 'bg-navy-900 dark:bg-white text-white dark:text-navy-950'}`;
       box.classList.remove('hidden');
-      setTimeout(() => box.classList.add('hidden'), 3200);
+      setTimeout(() => box.classList.add('hidden'), 3400);
     }
 
     function switchTab(tab) {
@@ -538,14 +566,23 @@
       active.classList.add('border-navy-900', 'dark:border-white', 'text-navy-900', 'dark:text-white');
     }
 
-    // Hub kullanılan kapasitesi: mevcut yük + o Hub'a ait aktif sevkiyatlar + tamamlanan sevkiyatlar
     function getEffectiveHubLoad(hub) {
       const base = parseFloat(hub.current_load) || 0;
-      const activeWeight = state.packages
-        .filter(p => p.status !== COMPLETED_STATUS && !lockedCompletedIds.has(p.id) && (p.origin_hub === hub.id || p.destination_hub === hub.id))
+      const activeOutgoing = state.packages
+        .filter(p => p.status !== COMPLETED_STATUS && !lockedCompletedIds.has(p.id) && p.origin_hub === hub.id)
         .reduce((sum, p) => sum + (parseFloat(p.weight) || 0), 0);
-      const completedAdded = hubCompletedLoadMap.get(hub.id) || 0;
-      return Math.round((base + activeWeight + completedAdded) * 10) / 10;
+      const delta = hubLoadAdjustmentMap.get(hub.id) || 0;
+      return Math.max(0, Math.round((base + activeOutgoing + delta) * 10) / 10);
+    }
+
+    function getHubOccupancyPercent(hubId) {
+      const hub = state.hubs.find(h => h.id === hubId);
+      if (!hub || !hub.capacity) return 0;
+      return Math.round((getEffectiveHubLoad(hub) / hub.capacity) * 100);
+    }
+
+    function isHubCongested(hubId) {
+      return getHubOccupancyPercent(hubId) >= HUB_CONGESTION_THRESHOLD;
     }
 
     function applyLockedCompletedState() {
@@ -566,9 +603,7 @@
       });
 
       for (const [id, rec] of completedRecordsMap.entries()) {
-        if (!state.packages.some(p => p.id === id)) {
-          state.packages.push(rec);
-        }
+        if (!state.packages.some(p => p.id === id)) state.packages.push(rec);
       }
     }
 
@@ -578,7 +613,6 @@
         .reduce((sum, p) => sum + (parseFloat(p.weight) || 0), 0);
     }
 
-    // Görevde olan kurye kesinlikle müsait olamaz
     function syncCouriersWithPackages() {
       ensureFleetCouriers();
 
@@ -591,13 +625,19 @@
       state.couriers.forEach(c => {
         c.status = busyByActivePkg.has(c.id) ? "Görevde" : "Müsait";
       });
+
+      let availableCount = state.couriers.filter(c => c.status === "Müsait").length;
+      while (availableCount < 3) {
+        createNewCourier(state.hubs[0] ? state.hubs[0].id : "HUB-IST", 3500, false);
+        availableCount++;
+      }
     }
 
     async function loadState(fresh = false) {
       if (fresh) {
         completedRecordsMap.clear();
         lockedCompletedIds.clear();
-        hubCompletedLoadMap.clear();
+        hubLoadAdjustmentMap.clear();
       }
       try {
         const res = await fetch(fresh ? '/api/state?fresh=1' : '/api/state');
@@ -623,41 +663,15 @@
       return courier.status === "Müsait" && (used + weight) <= cap;
     }
 
-    function createNewCourierWhenAllBusy(hubId = "HUB-IST", minCapacity = 2000) {
-      const name = NEW_COURIER_NAMES[(newCourierSeq - 30) % NEW_COURIER_NAMES.length];
-      const vehicle = VEHICLE_OPTIONS[(newCourierSeq - 30) % VEHICLE_OPTIONS.length];
-      const id = "CUR-" + (newCourierSeq++);
-      const newCourier = {
-        id,
-        name,
-        vehicle,
-        capacity: Math.max(2500, minCapacity),
-        status: "Müsait",
-        hub_id: hubId || (state.hubs[0] ? state.hubs[0].id : "HUB-IST")
-      };
-      state.couriers.push(newCourier);
-      state.logs.unshift({
-        time: formatTimeNow(),
-        level: "INFO",
-        message: `[Yeni Kurye] Tüm kuryeler görevde olduğu için yeni kurye yaratıldı: ${id} — ${name} (${vehicle}).`
-      });
-      return newCourier;
-    }
-
     function pickDifferentAvailableCourier(excludeCourierId, weight = 50, preferredHub = "HUB-IST") {
       syncCouriersWithPackages();
       const candidates = state.couriers.filter(
         c => c.id !== excludeCourierId && isCourierAvailableForWeight(c, weight)
       );
-      if (candidates.length > 0) {
-        return candidates[Math.floor(Math.random() * candidates.length)].id;
-      }
+      if (candidates.length > 0) return candidates[Math.floor(Math.random() * candidates.length)].id;
       const anyAvailable = state.couriers.filter(c => isCourierAvailableForWeight(c, weight));
-      if (anyAvailable.length > 0) {
-        return anyAvailable[0].id;
-      }
-      const created = createNewCourierWhenAllBusy(preferredHub, Math.ceil(weight * 2));
-      return created.id;
+      if (anyAvailable.length > 0) return anyAvailable[0].id;
+      return createNewCourier(preferredHub, Math.ceil(weight * 2), true).id;
     }
 
     function spawnReplacementDeliveries(completedPkg) {
@@ -666,21 +680,22 @@
 
       for (let i = 0; i < count; i++) {
         const cargo = AUTO_CARGO_POOL[Math.floor(Math.random() * AUTO_CARGO_POOL.length)];
-        const assignedCourier = pickDifferentAvailableCourier(completedPkg.courier_id, cargo.weight, completedPkg.destination_hub);
-        if (!assignedCourier) break;
+        const nonCongestedHubs = state.hubs.filter(h => !isHubCongested(h.id));
+        const poolHubs = nonCongestedHubs.length >= 2 ? nonCongestedHubs : state.hubs;
 
         let originHub = "HUB-IST";
         let destHub = "HUB-ANK";
-        if (state.hubs.length >= 2) {
-          const idx1 = Math.floor(Math.random() * state.hubs.length);
-          let idx2 = Math.floor(Math.random() * state.hubs.length);
-          if (idx2 === idx1) idx2 = (idx1 + 1) % state.hubs.length;
-          originHub = state.hubs[idx1].id;
-          destHub = state.hubs[idx2].id;
+        if (poolHubs.length >= 2) {
+          const idx1 = Math.floor(Math.random() * poolHubs.length);
+          let idx2 = Math.floor(Math.random() * poolHubs.length);
+          if (idx2 === idx1) idx2 = (idx1 + 1) % poolHubs.length;
+          originHub = poolHubs[idx1].id;
+          destHub = poolHubs[idx2].id;
         }
 
+        const assignedCourier = pickDifferentAvailableCourier(completedPkg.courier_id, cargo.weight, destHub);
         const newId = "PKG-" + Math.floor(4000 + Math.random() * 5900);
-        const newPkg = {
+        state.packages.unshift({
           id: newId,
           description: cargo.description,
           weight: cargo.weight,
@@ -688,8 +703,7 @@
           destination_hub: destHub,
           courier_id: assignedCourier,
           status: "Yolda"
-        };
-        state.packages.unshift(newPkg);
+        });
         createdIds.push(`${newId} (${assignedCourier})`);
         syncCouriersWithPackages();
       }
@@ -705,15 +719,10 @@
 
     function validateCourierAndCapacity(selectedCourierId, weight, hubId = "HUB-IST") {
       syncCouriersWithPackages();
-      if (!state.couriers || state.couriers.length === 0) {
-        const created = createNewCourierWhenAllBusy(hubId, Math.ceil(weight * 2));
-        return { ok: true, assignedCourierId: created.id };
-      }
-
       if (!selectedCourierId || selectedCourierId === "Atanmadı") {
         const availableCouriers = state.couriers.filter(c => isCourierAvailableForWeight(c, weight));
         if (availableCouriers.length === 0) {
-          const created = createNewCourierWhenAllBusy(hubId, Math.ceil(weight * 2));
+          const created = createNewCourier(hubId, Math.ceil(weight * 2), true);
           showToast(`Tüm kuryeler görevdeydi, yeni kurye atandı: ${created.name}`);
           return { ok: true, assignedCourierId: created.id };
         }
@@ -722,7 +731,7 @@
 
       const courier = state.couriers.find(c => c.id === selectedCourierId);
       if (!courier) {
-        const created = createNewCourierWhenAllBusy(hubId, Math.ceil(weight * 2));
+        const created = createNewCourier(hubId, Math.ceil(weight * 2), true);
         return { ok: true, assignedCourierId: created.id };
       }
 
@@ -739,17 +748,17 @@
       return { ok: true, assignedCourierId: courier.id };
     }
 
-    function addCompletedWeightToHubs(pkg) {
+    function updateHubLoadsOnCompletion(pkg) {
       const w = parseFloat(pkg.weight) || 0;
       if (w <= 0) return;
-      [pkg.destination_hub, pkg.origin_hub].forEach(hId => {
-        if (!hId) return;
-        const hubObj = state.hubs.find(h => h.id === hId);
-        if (hubObj) {
-          const prevAdded = hubCompletedLoadMap.get(hId) || 0;
-          hubCompletedLoadMap.set(hId, Math.round((prevAdded + w) * 10) / 10);
-        }
-      });
+      if (pkg.origin_hub) {
+        const prevOrig = hubLoadAdjustmentMap.get(pkg.origin_hub) || 0;
+        hubLoadAdjustmentMap.set(pkg.origin_hub, Math.round((prevOrig - w * 0.5) * 10) / 10);
+      }
+      if (pkg.destination_hub) {
+        const prevDest = hubLoadAdjustmentMap.get(pkg.destination_hub) || 0;
+        hubLoadAdjustmentMap.set(pkg.destination_hub, Math.round((prevDest + w) * 10) / 10);
+      }
     }
 
     function renderAll() {
@@ -781,7 +790,11 @@
         VEHICLE_OPTIONS.map(v => `<option value="${v}">${v}</option>`).join('');
       if (prevVehicle && VEHICLE_OPTIONS.includes(prevVehicle)) vehicleSelect.value = prevVehicle;
 
-      const hubOptions = state.hubs.map(h => `<option value="${h.id}">${h.id} — ${h.city}</option>`).join('');
+      const hubOptions = state.hubs.map(h => {
+        const pct = getHubOccupancyPercent(h.id);
+        const tag = pct >= HUB_CONGESTION_THRESHOLD ? ` (⚠️ %${pct} Dolu)` : ` (%${pct})`;
+        return `<option value="${h.id}">${h.id} — ${h.city}${tag}</option>`;
+      }).join('');
       ['pkgOrigin', 'pkgDest', 'courierHub', 'routeOrigin', 'routeDest'].forEach(id => {
         const el = document.getElementById(id);
         const prev = el.value;
@@ -811,10 +824,12 @@
 
       document.getElementById('packagesTableBody').innerHTML = activePackages.length === 0
         ? `<tr><td colspan="7" class="py-6 px-4 text-center text-xs text-slate-500 dark:text-sky-200/75">Aktif kargo kaydı bulunmuyor.</td></tr>`
-        : activePackages.map(p => `
+        : activePackages.map(p => {
+          const destBlocked = isHubCongested(p.destination_hub);
+          return `
         <tr class="border-b border-navy-900/10 dark:border-sky-300/15">
           <td class="py-3 px-4 font-mono font-semibold">${p.id}</td>
-          <td class="py-3 px-4 font-medium">${p.description || 'Standart Kargo'}</td>
+          <td class="py-3 px-4 font-medium">${p.description || 'Standart Kargo'}${destBlocked ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-bold">⏳ Yoğunluk Gecikmesi</span>' : ''}</td>
           <td class="py-3 px-4">${p.weight} kg</td>
           <td class="py-3 px-4 font-mono text-xs">${p.origin_hub} → ${p.destination_hub}</td>
           <td class="py-3 px-4 font-mono text-xs">${p.courier_id}</td>
@@ -827,7 +842,8 @@
             <button onclick="cyclePkgStatus('${p.id}')" class="px-3 py-1 rounded-lg border border-navy-900/20 dark:border-white/30 text-xs font-semibold hover:bg-navy-900 hover:text-white dark:hover:bg-white dark:hover:text-navy-950 cursor-pointer">Durum İlerlet</button>
             <button onclick="deleteItem('packages', '${p.id}')" class="px-2.5 py-1 rounded-lg border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold hover:bg-red-600 hover:text-white cursor-pointer">Sil</button>
           </td>
-        </tr>`).join('');
+        </tr>`;
+        }).join('');
 
       document.getElementById('completedPackagesTableBody').innerHTML = completedPackages.length === 0
         ? `<tr><td colspan="8" class="py-5 px-4 text-center text-xs text-emerald-800/80 dark:text-emerald-200/75">Henüz tamamlanan teslimat kaydı bulunmuyor.</td></tr>`
@@ -847,13 +863,14 @@
 
       document.getElementById('hubsTableBody').innerHTML = state.hubs.map(h => {
         const effLoad = getEffectiveHubLoad(h);
+        const pct = Math.min(100, Math.round((effLoad / h.capacity) * 100));
         return `
         <tr class="border-b border-navy-900/10 dark:border-sky-300/15">
           <td class="py-3 px-4 font-mono font-semibold">${h.id}</td>
           <td class="py-3 px-4 font-medium">${h.name}</td>
           <td class="py-3 px-4">${h.city}</td>
           <td class="py-3 px-4 text-xs">${h.role || 'Aktarma'}</td>
-          <td class="py-3 px-4 font-mono text-xs font-semibold">${effLoad} / ${h.capacity} kg</td>
+          <td class="py-3 px-4 font-mono text-xs font-semibold">${effLoad} / ${h.capacity} kg ${pct >= HUB_CONGESTION_THRESHOLD ? '<span class="text-amber-600 dark:text-amber-300">(⚠️ Yoğun)</span>' : ''}</td>
           <td class="py-3 px-4 text-right">
             <button onclick="deleteItem('hubs', '${h.id}')" class="px-2.5 py-1 rounded-lg border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold hover:bg-red-600 hover:text-white cursor-pointer">Sil</button>
           </td>
@@ -912,8 +929,11 @@
       document.getElementById('hubAnalyticsContainer').innerHTML = state.hubs.map(h => {
         const effLoad = getEffectiveHubLoad(h);
         const pct = Math.min(100, Math.round((effLoad / h.capacity) * 100));
+        const barColor = pct >= HUB_CONGESTION_THRESHOLD
+          ? "from-amber-500 to-red-600"
+          : "from-sky-500 to-navy-900 dark:from-sky-300 dark:to-white";
         return `<div><div class="flex justify-between text-xs font-semibold mb-1"><span>${h.id} — ${h.name} (${effLoad}/${h.capacity} kg)</span><span class="font-mono">%${pct}</span></div>
-          <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-navy-950 overflow-hidden"><div class="h-full bg-gradient-to-r from-sky-500 to-navy-900 dark:from-sky-300 dark:to-white rounded-full" style="width:${pct}%"></div></div></div>`;
+          <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-navy-950 overflow-hidden"><div class="h-full bg-gradient-to-r ${barColor} rounded-full" style="width:${pct}%"></div></div></div>`;
       }).join('');
 
       document.getElementById('anomaliesContainer').innerHTML = state.anomalies.map(a => `
@@ -928,6 +948,22 @@
       const pkg = state.packages.find(p => p.id === id);
       if (!pkg || pkg.status === COMPLETED_STATUS || lockedCompletedIds.has(id)) {
         return showToast("Bu teslimat tamamlandı, üzerinde işlem yapılamaz.", true);
+      }
+
+      if ((targetStatus === "Yolda" || targetStatus === "Teslim Edildi") && isHubCongested(pkg.destination_hub)) {
+        const pct = getHubOccupancyPercent(pkg.destination_hub);
+        const warnMsg = `${pkg.destination_hub} doluluğu %${pct}! Yoğunluk azalana kadar ${pkg.id} transferi sekteye uğradı.`;
+        state.logs.unshift({ time: formatTimeNow(), level: "WARNING", message: `[Transfer Gecikmesi] ${warnMsg}` });
+        if (!state.anomalies.some(a => a.entity === pkg.destination_hub && a.type === "Transfer Sekteye Uğradı")) {
+          state.anomalies.unshift({
+            id: "ANM-" + Math.floor(600 + Math.random() * 390),
+            type: "Transfer Sekteye Uğradı",
+            entity: pkg.destination_hub,
+            description: `${pkg.destination_hub} kapasitesi %${pct} seviyesinde. Doluluk azalana kadar varış transferleri bekletiliyor.`
+          });
+        }
+        renderAll();
+        return showToast(warnMsg, true);
       }
 
       const nowTime = formatTimeNow();
@@ -952,14 +988,13 @@
         pkg.completed_timestamp = nowTs;
         lockedCompletedIds.add(id);
         completedRecordsMap.set(id, { ...pkg });
-        addCompletedWeightToHubs(pkg);
-
+        updateHubLoadsOnCompletion(pkg);
         syncCouriersWithPackages();
 
         state.logs.unshift({
           time: nowTime,
           level: "SUCCESS",
-          message: `[Tamamlandı] ${id} (${nowTime}) tamamlandı; ${pkg.weight} kg hub kapasitesine eklendi, ${pkg.courier_id} müsait kuryelere geçti.`
+          message: `[Tamamlandı] ${id} (${nowTime}) tamamlandı; ${pkg.courier_id} müsait kuryelere geçti.`
         });
 
         spawnReplacementDeliveries(pkg);
@@ -1013,6 +1048,14 @@
       const destHub = document.getElementById('pkgDest').value;
 
       if (originHub === destHub) return showToast("Çıkış ve varış hub aynı olamaz.", true);
+
+      if (isHubCongested(destHub)) {
+        const pct = getHubOccupancyPercent(destHub);
+        const msg = `${destHub} doluluğu %${pct}! Doluluk azalana kadar bu merkeze yeni transfer başlatılamaz.`;
+        state.logs.unshift({ time: formatTimeNow(), level: "WARNING", message: `[Transfer Engellendi] ${msg}` });
+        renderAll();
+        return showToast(msg, true);
+      }
 
       const check = validateCourierAndCapacity(rawCourier, weight, destHub);
       if (!check.ok) {
